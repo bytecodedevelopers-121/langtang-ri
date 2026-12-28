@@ -1,0 +1,87 @@
+/* Text written in the admin's editor. Its own colours, sizes and alignment, set inline, still win. */
+@layer components {
+  .article {
+    @apply leading-[26px] tracking-[0.025em] break-words;
+  }
+
+  .article > * + * {
+    @apply mt-[26px];
+  }
+
+  .article h2 {
+    @apply mt-16 font-display text-[32px] leading-tight tracking-normal text-ink;
+  }
+
+  .article h2 + * {
+    @apply mt-5;
+  }
+
+  .article h3 {
+    @apply mt-12 text-lg font-bold tracking-normal text-brand;
+  }
+
+  .article h2 + h3 {
+    @apply mt-5;
+  }
+
+  .article :is(h4, h5, h6) {
+    @apply mt-8 font-bold tracking-normal text-ink;
+  }
+
+  .article > :first-child {
+    @apply mt-0;
+  }
+
+  .article ul {
+    @apply list-disc pl-6;
+  }
+
+  .article ol {
+    @apply list-decimal pl-6;
+  }
+
+  .article ul[data-type="taskList"] {
+    @apply list-none pl-0;
+  }
+
+  .article ul[data-type="taskList"] li {
+    @apply flex gap-2;
+  }
+
+  .article a {
+    @apply text-brand underline underline-offset-2 hover:text-brand-dark;
+  }
+
+  .article img {
+    @apply h-auto max-w-full rounded-[20px];
+  }
+
+  .article blockquote {
+    @apply border-l-[3px] border-brand pl-5 italic;
+  }
+
+  .article :is(code, pre) {
+    @apply rounded bg-surface px-1.5 font-mono text-sm;
+  }
+
+  .article pre {
+    @apply overflow-x-auto py-3;
+  }
+
+  .article hr {
+    @apply border-line;
+  }
+
+  /* A wide table scrolls by itself instead of the whole page. */
+  .article table {
+    @apply block overflow-x-auto;
+  }
+
+  .article :is(th, td) {
+    @apply min-w-32 border border-line px-3 py-2 text-left align-top;
+  }
+
+  .article th {
+    @apply bg-surface text-ink;
+  }
+}

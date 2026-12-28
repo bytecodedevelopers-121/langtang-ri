@@ -1,0 +1,639 @@
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import { readFile, rm } from 'node:fs/promises';
+import path from 'node:path';
+import bcrypt from 'bcrypt';
+import sharp from 'sharp';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Booking } from '@prisma/client';
+import app from '../src/app';
+import prisma from '../src/config/prisma';
+import { bookingAlertEmail, bookingReceivedEmail } from '../src/modules/booking/booking.mail';
+import { normalizeYoutubeUrl } from '../src/lib/youtube';
+
+const PASSWORD = 'Correct-horse-1';
+let server: Server;
+let base: string;
+let ip = 1;
+const ids: Record<string, string> = {};
+const tokens: Record<string, string> = {};
+
+async function call(method: string, url: string, opts: { as?: string; body?: unknown; form?: FormData; ip?: string } = {}) {
+  const res = await fetch(base + url, {
+    method,
+    headers: {
+      ...(opts.as ? { Authorization: `Bearer ${tokens[opts.as]}` } : {}),
+      ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+      'X-Forwarded-For': opts.ip ?? '10.0.0.1',
+    },
+    body: opts.form ?? (opts.body ? JSON.stringify(opts.body) : undefined),
+  });
+  return { status: res.status, body: await res.json().catch(() => null), headers: res.headers };
+}
+
+const login = (email: string, password = PASSWORD, from = `10.0.1.${ip++}`) =>
+  call('POST', '/auth/login', { body: { email, password }, ip: from });
+
+beforeAll(async () => {
+  await prisma.user.deleteMany();
+  await prisma.role.deleteMany();
+  await prisma.permission.deleteMany();
+  await prisma.blog.deleteMany();
+  await prisma.blogAuthor.deleteMany();
+  await prisma.category.deleteMany();
+  await prisma.categoryType.deleteMany();
+  await prisma.urlInfo.deleteMany({ where: { ownerType: 'blog' } });
+  await prisma.contactMessage.deleteMany();
+  await prisma.companyDocument.deleteMany();
+  await prisma.teamMember.deleteMany();
+  await prisma.testimonial.deleteMany();
+  await prisma.booking.deleteMany();
+  await prisma.package.deleteMany();
+  await prisma.activity.deleteMany();
+  await prisma.destination.deleteMany();
+
+  const names = ['create:user', 'read:user', 'update:user', 'delete:user', 'create:role', 'read:role', 'update:role', 'read:blog', 'delete:blog', 'create:document', 'read:document', 'update:document', 'delete:document', 'create:team', 'read:team', 'update:team', 'delete:team', 'create:testimonial', 'read:testimonial', 'update:testimonial', 'delete:testimonial', 'create:destination', 'read:destination', 'update:destination', 'delete:destination', 'create:activity', 'read:activity', 'update:activity', 'delete:activity', 'create:package', 'read:package', 'update:package', 'delete:package', 'read:booking', 'update:booking', 'delete:booking', 'create:payment', 'delete:payment'];
+  for (const name of names) {
+    const [action, subject] = name.split(':');
+    ids[name] = (await prisma.permission.create({ data: { name, action, subject } })).id;
+  }
+  const role = async (key: string, perms: string[], isSystem = false) => {
+    ids[key] = (await prisma.role.create({
+      data: { name: key, isSystem, permissions: { connect: perms.map((p) => ({ id: ids[p] })) } },
+    })).id;
+  };
+  await role('superRole', names, true);
+  await role('managerRole', names.filter((n) => n !== 'delete:blog'));
+  await role('basicRole', []);
+
+  const password = await bcrypt.hash(PASSWORD, 4);
+  for (const [key, roleKey] of [['super', 'superRole'], ['manager', 'managerRole'], ['basic', 'basicRole']]) {
+    const email = `${key}@example.com`;
+    ids[key] = (await prisma.user.create({ data: { email, password, roleId: ids[roleKey], isSuperAdmin: key === 'super' } })).id;
+  }
+
+  server = app.listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+  for (const key of ['super', 'manager', 'basic']) tokens[key] = (await login(`${key}@example.com`)).body.data.accessToken;
+});
+
+afterAll(async () => {
+  server?.close();
+  await prisma.$disconnect();
+});
+
+describe('authentication', () => {
+  it('has no public registration', async () => {
+    const res = await call('POST', '/auth/register', {
+      body: { email: 'evil@example.com', password: PASSWORD, firstName: 'a', lastName: 'b', roleId: ids.superRole, isSuperAdmin: true },
+    });
+    expect(res.status).toBe(404);
+    expect(await prisma.user.count({ where: { email: 'evil@example.com' } })).toBe(0);
+  });
+
+  it('refreshes a session from the httpOnly cookie', async () => {
+    const cookie = (await login('super@example.com')).headers.get('set-cookie')!;
+    expect(cookie).toContain('HttpOnly');
+    const res = await fetch(`${base}/auth/refresh`, { method: 'POST', headers: { Cookie: cookie.split(';')[0] } });
+    expect(res.status).toBe(200);
+  });
+
+  it('blocks repeated failed logins', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await login('super@example.com', 'wrong-password', '10.9.9.9')).status);
+    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+    expect(statuses[10]).toBe(429);
+  });
+
+  it('rejects a deleted user whose token has not expired', async () => {
+    const user = await prisma.user.create({
+      data: { email: 'gone@example.com', password: await bcrypt.hash(PASSWORD, 4), roleId: ids.basicRole },
+    });
+    tokens.gone = (await login('gone@example.com')).body.data.accessToken;
+    expect((await call('GET', '/auth/me', { as: 'gone' })).status).toBe(200);
+    await prisma.user.update({ where: { id: user.id }, data: { deletedAt: new Date() } });
+    expect((await call('GET', '/auth/me', { as: 'gone' })).status).toBe(401);
+  });
+});
+
+describe('users and roles', () => {
+  const newUser = (email: string, roleId: string) => ({ email, password: PASSWORD, roleId });
+
+  it('requires permission to list or create users', async () => {
+    expect((await call('GET', '/users')).status).toBe(401);
+    expect((await call('GET', '/users', { as: 'basic' })).status).toBe(403);
+    expect((await call('POST', '/users', { as: 'basic', body: newUser('x@example.com', ids.basicRole) })).status).toBe(403);
+    expect((await call('GET', '/users', { as: 'manager' })).status).toBe(200);
+    expect((await call('POST', '/users', { as: 'manager', body: newUser('ok@example.com', ids.basicRole) })).status).toBe(201);
+  });
+
+  it('stops a manager granting access they do not have', async () => {
+    expect((await call('POST', '/users', { as: 'manager', body: newUser('y@example.com', ids.superRole) })).status).toBe(403);
+    expect((await call('PATCH', `/users/${ids.basic}`, { as: 'manager', body: { roleId: ids.superRole } })).status).toBe(403);
+    expect((await call('PATCH', `/users/${ids.manager}`, { as: 'manager', body: { roleId: ids.superRole } })).status).toBe(403);
+    expect((await call('POST', '/roles', { as: 'manager', body: { name: 'sneaky', permissionIds: [ids['delete:blog']] } })).status).toBe(403);
+    expect((await call('PATCH', `/roles/${ids.managerRole}`, { as: 'manager', body: { permissionIds: [ids['delete:blog']] } })).status).toBe(403);
+  });
+
+  it('stops a manager taking over or removing a super admin', async () => {
+    const body = { newPassword: 'Hijacked-pass-1' };
+    expect((await call('PATCH', `/users/${ids.super}/reset-password`, { as: 'manager', body })).status).toBe(403);
+    expect((await call('PATCH', `/users/${ids.super}/deactivate`, { as: 'manager' })).status).toBe(403);
+    expect((await call('DELETE', `/users/${ids.super}`, { as: 'manager' })).status).toBe(403);
+    expect((await call('PATCH', `/roles/${ids.superRole}`, { as: 'manager', body: { name: 'x' } })).status).toBe(403);
+  });
+
+  it('stops anyone locking themselves out', async () => {
+    expect((await call('DELETE', `/users/${ids.super}`, { as: 'super' })).status).toBe(400);
+  });
+
+  it('lets role permissions work for people who are not super admins', async () => {
+    expect((await call('GET', '/roles', { as: 'manager' })).status).toBe(200);
+    expect((await call('GET', '/roles', { as: 'basic' })).status).toBe(403);
+    const created = await call('POST', '/roles', { as: 'manager', body: { name: 'Editor', permissionIds: [ids['read:blog']] } });
+    expect(created.status).toBe(201);
+  });
+});
+
+describe('uploads', () => {
+  const imageForm = async () => {
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).png().toBuffer();
+    const form = new FormData();
+    form.append('storagePath', 'users/avatars/victim');
+    form.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'a.png');
+    return form;
+  };
+
+  it('needs login, and the server chooses the path', async () => {
+    expect((await call('POST', '/files/avatar', { form: await imageForm() })).status).toBe(401);
+    const res = await call('POST', '/files/avatar', { as: 'basic', form: await imageForm() });
+    expect(res.status).toBe(200);
+    const saved: string = res.body.data.path;
+    expect(saved).toMatch(new RegExp(`^users/avatars/${ids.basic}-[\\w-]+\\.jpg$`));
+    const file = path.resolve('uploads/public', saved);
+    expect((await readFile(file)).length).toBeGreaterThan(0);
+    await rm(file);
+  });
+
+  it('no longer exposes open upload, read or delete routes', async () => {
+    expect((await call('POST', '/files/upload/public', { form: await imageForm() })).status).toBe(404);
+    expect((await call('GET', '/files/private/x.jpg', { as: 'basic' })).status).toBe(404);
+    expect((await call('DELETE', '/files/delete', { as: 'basic', body: { path: 'x.jpg' } })).status).toBe(404);
+  });
+});
+
+describe('content', () => {
+  it('filters blogs with isActive=false', async () => {
+    for (const isActive of [true, false]) {
+      await prisma.blog.create({ data: { title: `active ${isActive}`, content: 'x', blogDate: new Date(), isActive } });
+    }
+    const res = await call('GET', '/blogs/admin/all?isActive=false', { as: 'manager' });
+    expect(res.body.data.items.map((b: { title: string }) => b.title)).toEqual(['active false']);
+    const pub = await call('GET', '/blogs');
+    expect(pub.body.data.items.map((b: { title: string }) => b.title)).toEqual(['active true']);
+  });
+
+  it('publishes a post without its author\'s email, and lists it without its text', async () => {
+    const author = await prisma.blogAuthor.create({ data: { name: 'Pat Writer', email: 'private@example.com' } });
+    const type = await prisma.categoryType.create({ data: { key: 'blog', name: 'Blog' } });
+    const [shown, off] = await Promise.all([true, false].map((isActive) => prisma.category.create({ data: { title: isActive ? 'Guides' : 'Off', isActive, typeId: type.id } })));
+    const post = {
+      title: 'Packing for a trek', content: `<h2>Boots</h2><p>${'word '.repeat(401)}</p>`, blogDate: '2026-07-10',
+      authorIds: [author.id], categoryIds: [shown.id, off.id], metaTitle: 'Packing list',
+    };
+    const { data: created } = (await call('POST', '/blogs', { as: 'super', body: post })).body;
+
+    const list = await call('GET', '/blogs?search=Packing');
+    expect(list.body.data.items).toMatchObject([
+      { slug: 'packing-for-a-trek', readingMinutes: 3, imageUrl: null, authors: [{ name: 'Pat Writer' }], categories: [{ title: 'Guides' }] },
+    ]);
+    expect(list.body.data.items[0]).not.toHaveProperty('content');
+    const open = await call('GET', '/blogs/packing-for-a-trek');
+    expect(open.body.data).toMatchObject({ content: post.content, bannerUrl: null, meta: { metaTitle: 'Packing list' } });
+    expect(JSON.stringify([list.body, open.body])).not.toContain('private@example.com');
+
+    expect((await call('GET', '/blog-authors')).status).toBe(401);
+    expect((await call('GET', '/blog-authors', { as: 'manager' })).body.data.items).toHaveLength(1);
+    expect((await call('POST', '/blogs', { as: 'super', body: { ...post, title: '!!!!!!' } })).status).toBe(400);
+    await prisma.blog.update({ where: { id: created.id }, data: { isActive: false } });
+    expect((await call('GET', '/blogs/packing-for-a-trek')).status).toBe(404);
+  });
+
+  it('shows visitors only the documents that are switched on', async () => {
+    const doc = (title: string, extra = {}) => ({ title, imageUrl: 'https://example.com/a.png', ...extra });
+    expect((await call('POST', '/company-documents', { as: 'basic', body: doc('No') })).status).toBe(403);
+    expect((await call('POST', '/company-documents', { as: 'manager', body: doc('Bad', { imageUrl: 'javascript:alert(1)' }) })).status).toBe(400);
+
+    const created: Record<string, string> = {};
+    for (const [title, extra] of [['Second', { sortOrder: 2 }], ['First', { sortOrder: 1 }], ['Hidden', { isActive: false }]] as const) {
+      const res = await call('POST', '/company-documents', { as: 'manager', body: doc(title, extra) });
+      expect(res.status).toBe(201);
+      created[title] = res.body.data.id;
+    }
+
+    // `isActive=true/false` from a visitor must not reveal the hidden one.
+    const pub = await call('GET', '/company-documents?isActive=false');
+    expect(pub.body.data.items).toEqual([
+      { id: created.First, title: 'First', imageUrl: 'https://example.com/a.png' },
+      { id: created.Second, title: 'Second', imageUrl: 'https://example.com/a.png' },
+    ]);
+
+    const hidden = `/company-documents/admin/${created.Hidden}`;
+    expect((await call('GET', hidden)).status).toBe(401);
+    expect((await call('GET', hidden, { as: 'basic' })).status).toBe(403);
+    expect((await call('GET', hidden, { as: 'manager' })).status).toBe(200);
+    expect((await call('GET', '/company-documents/admin/all')).status).toBe(401);
+    const off = await call('GET', '/company-documents/admin/all?isActive=false', { as: 'manager' });
+    expect(off.body.data.items.map((d: { title: string }) => d.title)).toEqual(['Hidden']);
+
+    expect((await call('DELETE', `/company-documents/${created.First}`, { as: 'manager' })).status).toBe(200);
+    const after = await call('GET', '/company-documents');
+    expect(after.body.data.items.map((d: { title: string }) => d.title)).toEqual(['Second']);
+  });
+
+  it('keeps awards and certificates on their own pages', async () => {
+    const body = { title: 'Best Guide', type: 'AWARD', imageUrl: 'https://example.com/a.png' };
+    expect((await call('POST', '/company-documents', { as: 'manager', body })).status).toBe(201);
+    expect((await call('POST', '/company-documents', { as: 'manager', body: { ...body, type: 'OTHER' } })).status).toBe(400);
+    const titles = async (query: string) =>
+      (await call('GET', `/company-documents${query}`)).body.data.items.map((d: { title: string }) => d.title);
+    expect(await titles('?type=AWARD')).toEqual(['Best Guide']);
+    expect(await titles('')).not.toContain('Best Guide');
+  });
+
+  it('shows visitors only the team members that are switched on, in order', async () => {
+    const add = (body: object, as = 'manager') => call('POST', '/team-members', { as, body: { position: 'Guide', ...body } });
+    expect((await add({ name: 'No' }, 'basic')).status).toBe(403);
+    expect((await add({ name: 'Bad', photoUrl: 'javascript:alert(1)' })).status).toBe(400);
+    const second = (await add({ name: 'Second', sortOrder: 2, bio: 'Hello' })).body.data.id;
+    const first = (await add({ name: 'First', sortOrder: 1 })).body.data.id;
+    const hidden = (await add({ name: 'Hidden', isActive: false })).body.data.id;
+
+    expect((await call('PATCH', `/team-members/${second}`, { as: 'manager', body: { bio: null } })).status).toBe(200);
+    expect((await call('GET', '/team-members?isActive=false')).body.data.items).toEqual([
+      { id: first, name: 'First', position: 'Guide', bio: null, photoUrl: null },
+      { id: second, name: 'Second', position: 'Guide', bio: null, photoUrl: null },
+    ]);
+    expect((await call('GET', `/team-members/admin/${hidden}`)).status).toBe(401);
+    expect((await call('GET', `/team-members/admin/${hidden}`, { as: 'basic' })).status).toBe(403);
+    expect((await call('GET', '/team-members/admin/all?isActive=false', { as: 'manager' })).body.data.items).toHaveLength(1);
+    expect((await call('DELETE', `/team-members/${first}`, { as: 'manager' })).status).toBe(200);
+    expect((await call('GET', '/team-members')).body.data.items).toHaveLength(1);
+  });
+
+  it('publishes testimonials by kind, and always with a review or a video', async () => {
+    const add = (body: object, as = 'manager') => call('POST', '/testimonials', { as, body });
+    const names = async (query: string) =>
+      (await call('GET', `/testimonials${query}`)).body.data.items.map((x: { name: string }) => x.name);
+
+    expect((await add({ name: 'No', quote: 'x' }, 'basic')).status).toBe(403);
+    expect((await add({ name: 'Empty' })).status).toBe(400);
+    expect((await add({ name: 'Bad link', videoUrl: 'https://evil.example/watch?v=M7lc1UVf-VE' })).status).toBe(400);
+    expect((await add({ name: 'Bad stars', quote: 'x', rating: 6 })).status).toBe(400);
+
+    const written = (await add({ name: 'Written', quote: 'Great trek', rating: 5 })).body.data;
+    expect(written.role).toBe('Traveller');
+    const video = (await add({ name: 'Video', videoUrl: 'https://youtu.be/M7lc1UVf-VE?si=abc', sortOrder: 1 })).body.data;
+    expect(video.videoUrl).toBe('https://www.youtube.com/watch?v=M7lc1UVf-VE');
+    await add({ name: 'Hidden', quote: 'x', isActive: false });
+
+    expect(await names('?kind=written')).toEqual(['Written']);
+    expect(await names('?kind=video')).toEqual(['Video']);
+    expect(await names('')).toEqual(['Written', 'Video']);
+
+    // Removing the only content would leave an empty card.
+    expect((await call('PATCH', `/testimonials/${written.id}`, { as: 'manager', body: { quote: null } })).status).toBe(400);
+    expect((await call('PATCH', `/testimonials/${written.id}`, { as: 'manager', body: { rating: null } })).status).toBe(200);
+    expect((await call('GET', `/testimonials/admin/${written.id}`)).status).toBe(401);
+    expect((await call('DELETE', `/testimonials/${written.id}`, { as: 'manager' })).status).toBe(200);
+    expect(await names('?kind=written')).toEqual([]);
+  });
+
+  it('gives each destination a lasting address and hides the inactive ones', async () => {
+    const add = (body: object, as = 'manager') => call('POST', '/destinations', { as, body });
+    expect((await add({ name: 'No' }, 'basic')).status).toBe(403);
+    expect((await add({ name: '!!!' })).status).toBe(400);
+    const nepal = (await add({ name: ' Nepal ', tagline: 'Treks', sortOrder: 1 })).body.data;
+    expect(nepal.slug).toBe('nepal');
+    expect((await add({ name: 'NEPAL' })).status).toBe(409);
+    const hidden = (await add({ name: 'India', isActive: false })).body.data;
+
+    expect((await call('PATCH', `/destinations/${nepal.id}`, { as: 'manager', body: { name: 'Nepal Himalaya', slug: 'x' } })).status).toBe(200);
+    expect((await call('GET', '/destinations?isActive=false')).body.data.items).toEqual([
+      { id: nepal.id, slug: 'nepal', name: 'Nepal Himalaya', tagline: 'Treks', imageUrl: null },
+    ]);
+    expect((await call('GET', `/destinations/admin/${hidden.id}`)).status).toBe(401);
+    expect((await call('DELETE', `/destinations/${hidden.id}`, { as: 'manager' })).status).toBe(200);
+    expect((await add({ name: 'India' })).status).toBe(201);
+  });
+
+  it('publishes a package only while it, its destination and its activity are all shown', async () => {
+    const post = (path: string, body: object, as = 'manager') => call('POST', path, { as, body });
+    const place = (await post('/destinations', { name: 'Mustang' })).body.data;
+    const activity = (await post('/activities', { name: 'Trekking' })).body.data;
+    const trek = {
+      name: 'Upper Mustang Trek',
+      price: 1850.5,
+      durationDays: 14,
+      destinationId: place.id,
+      activityId: activity.id,
+      seasons: ['JUN_AUG', 'APR_MAY', 'JUN_AUG'],
+    };
+    const publicList = async () => (await call('GET', '/packages')).body.data.items;
+
+    expect((await post('/packages', trek, 'basic')).status).toBe(403);
+    for (const bad of [{ price: 0 }, { price: 10.005 }, { price: '10' }, { durationDays: 0 }, { seasons: [] }, { seasons: ['MAY'] }, { activityId: 'nope' }]) {
+      expect((await post('/packages', { ...trek, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    const created = (await post('/packages', trek)).body.data;
+    expect((await post('/packages', trek)).status).toBe(409);
+    expect(await publicList()).toEqual([
+      {
+        id: created.id,
+        slug: 'upper-mustang-trek',
+        name: 'Upper Mustang Trek',
+        imageUrl: null,
+        price: 1850.5,
+        durationDays: 14,
+        seasons: ['JUN_AUG', 'APR_MAY'],
+        isFeatured: false,
+        mapLocation: null,
+        destination: { slug: 'mustang', name: 'Mustang' },
+        activity: { slug: 'trekking', name: 'Trekking' },
+      },
+    ]);
+    expect((await call('GET', `/packages/admin/${created.id}`)).status).toBe(401);
+
+    for (const path of [`/packages/${created.id}`, `/destinations/${place.id}`, `/activities/${activity.id}`]) {
+      await call('PATCH', path, { as: 'manager', body: { isActive: false } });
+      expect(await publicList(), path).toEqual([]);
+      await call('PATCH', path, { as: 'manager', body: { isActive: true } });
+      expect(await publicList(), path).toHaveLength(1);
+    }
+
+    // In use, so it can't be deleted from under the package.
+    expect((await call('DELETE', `/destinations/${place.id}`, { as: 'manager' })).status).toBe(409);
+    expect((await call('DELETE', `/activities/${activity.id}`, { as: 'manager' })).status).toBe(409);
+    expect((await call('DELETE', `/packages/${created.id}`, { as: 'manager' })).status).toBe(200);
+    expect((await call('DELETE', `/activities/${activity.id}`, { as: 'manager' })).status).toBe(200);
+  });
+
+  it('places a package on the map of Nepal, moves it and takes it off', async () => {
+    const place = (await call('POST', '/destinations', { as: 'manager', body: { name: 'Pinned Place' } })).body.data;
+    const activity = (await call('POST', '/activities', { as: 'manager', body: { name: 'Pinned Activity' } })).body.data;
+    const mapLocation = { region: 'annapurna', latitude: 28.53, longitude: 83.878 };
+    const trek = { name: 'Pinned Trek', price: 890, durationDays: 10, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] };
+
+    for (const bad of [
+      { region: 'annapurna' },
+      { ...mapLocation, region: 'atlantis' },
+      { ...mapLocation, latitude: 83.878, longitude: 28.53 },
+      { ...mapLocation, latitude: '28.53' },
+      { ...mapLocation, longitude: null },
+    ]) {
+      expect((await call('POST', '/packages', { as: 'manager', body: { ...trek, mapLocation: bad } })).status, JSON.stringify(bad)).toBe(400);
+    }
+
+    const created = (await call('POST', '/packages', { as: 'manager', body: { ...trek, mapLocation } })).body.data;
+    expect(created.mapLocation).toEqual(mapLocation);
+    expect(created).not.toHaveProperty('mapRegion');
+    const shown = async () => (await call('GET', '/packages')).body.data.items.find(({ id }: { id: string }) => id === created.id);
+    const change = (body: object) => call('PATCH', `/packages/${created.id}`, { as: 'manager', body });
+    expect((await shown()).mapLocation).toEqual(mapLocation);
+
+    await change({ price: 900 });
+    expect(await shown()).toMatchObject({ price: 900, mapLocation });
+    await change({ mapLocation: { ...mapLocation, region: 'mustang' } });
+    expect((await shown()).mapLocation.region).toBe('mustang');
+    await change({ mapLocation: null });
+    expect((await shown()).mapLocation).toBeNull();
+
+    // The database refuses half a position, whatever writes it.
+    await expect(prisma.package.update({ where: { id: created.id }, data: { mapRegion: 'everest' } })).rejects.toThrow();
+
+    for (const path of [`/packages/${created.id}`, `/destinations/${place.id}`, `/activities/${activity.id}`]) await call('DELETE', path, { as: 'manager' });
+  });
+
+  it('gives a package its own details, route and upcoming departures', async () => {
+    const make = async (path: string, body: object) => (await call('POST', path, { as: 'manager', body })).body.data;
+    const place = await make('/destinations', { name: 'Langtang' });
+    const activity = await make('/activities', { name: 'Walking' });
+    const { id, slug } = await make('/packages', { name: 'Langtang Loop', price: 690, durationDays: 7, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] });
+    const put = (part: string, body: unknown, as = 'manager') => call('PUT', `/packages/${id}/${part}`, { as, body });
+    const open = async () => (await call('GET', `/packages/slug/${slug}`)).body.data;
+
+    expect(await open()).toMatchObject({ slug, price: 690, details: null, route: null, departures: [] });
+
+    const details = {
+      headline: 'Close to Kathmandu', overview: '', highlights: ['Kyanjin Gompa'], maxAltitude: 4984, grade: 'Moderate', startsAndEnds: '', groupSize: '',
+      itineraryIntro: '', itinerary: [{ title: 'Drive', description: '', accommodation: 'Tea house', meals: '', maxAltitude: null }],
+      included: [], excluded: [], departuresIntro: '', mapImageUrl: null, information: [],
+    };
+    const stay = { name: '', walk: '', description: '', amenities: [], highlights: [], photos: [] };
+    const route = { returnsToStart: true, stops: [{ name: 'Syabrubesi', altitude: 1503, day: 1, x: 10.5, y: 50, label: 'above', stay }] };
+    expect((await put('details', details, 'basic')).status).toBe(403);
+    expect((await put('details', { ...details, mapImageUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await put('route', { ...route, stops: [{ ...route.stops[0], x: 101 }] })).status).toBe(400);
+    expect((await put('details', details)).status).toBe(200);
+    expect((await put('route', route)).status).toBe(200);
+    expect(await open()).toMatchObject({ details, route });
+    // The lists stay light.
+    expect((await call('GET', '/packages/admin/all?search=Loop', { as: 'manager' })).body.data.items[0]).not.toHaveProperty('details');
+
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const past = { startDate: day(-3), price: null, spotsLeft: 4 };
+    const soon = { startDate: day(5), price: null, spotsLeft: 0 };
+    const later = { startDate: day(9), price: 650.5, spotsLeft: 8 };
+    expect((await put('departures', { departures: [soon, soon] })).status).toBe(400);
+    expect((await put('departures', { departures: [{ ...soon, startDate: '2027-02-30' }] })).status).toBe(400);
+    const saved = (await put('departures', { departures: [later, soon, past] })).body.data.departures;
+    expect(saved).toMatchObject([past, soon, later]);
+    expect((await open()).departures).toMatchObject([{ ...soon, price: 690 }, later]);
+    expect((await call('GET', '/packages/departures')).body.data).toMatchObject([
+      { ...soon, price: 690, package: { slug, name: 'Langtang Loop', durationDays: 7 } },
+      { ...later, package: { slug } },
+    ]);
+
+    // A departure that stays in the list keeps its id; one left out is removed.
+    const kept = (await put('departures', { departures: [{ ...soon, spotsLeft: 2 }] })).body.data.departures;
+    expect(kept).toEqual([{ ...soon, spotsLeft: 2, id: saved[1].id }]);
+
+    await call('PATCH', `/packages/${id}`, { as: 'manager', body: { isActive: false } });
+    expect((await call('GET', `/packages/slug/${slug}`)).status).toBe(404);
+    expect((await call('GET', '/packages/departures')).body.data).toEqual([]);
+    expect((await call('PUT', '/packages/nope/route', { as: 'manager', body: route })).status).toBe(404);
+    expect((await call('DELETE', `/packages/${id}`, { as: 'manager' })).status).toBe(200);
+  });
+});
+
+describe('bookings', () => {
+  it('saves a booking at the real price, and refuses a wrong price, a full departure or missing details', async () => {
+    const make = async (path: string, body: object) => (await call('POST', path, { as: 'manager', body })).body.data;
+    const place = await make('/destinations', { name: 'Everest' });
+    const activity = await make('/activities', { name: 'Climbing' });
+    const { id, slug } = await make('/packages', { name: 'Everest View', price: 1225, durationDays: 11, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] });
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const departures = [{ startDate: day(10), price: 1000, spotsLeft: 3 }, { startDate: day(20), price: null, spotsLeft: 0 }];
+    await call('PUT', `/packages/${id}/departures`, { as: 'manager', body: { departures } });
+
+    const booking = {
+      packageSlug: slug, startDate: day(30), travelers: 2, addOnIds: ['porter', 'helicopter'], promoCode: 'langtang5', paymentChoice: 'DEPOSIT', total: 3163.5,
+      fullName: ' Test Person ', email: 'traveller@example.com', country: 'NP', phone: '+977 555 234 5678', whatsapp: '', notes: 'Vegetarian', acceptsTerms: true,
+    };
+    const book = (changes: object = {}) => call('POST', '/bookings', { body: { ...booking, ...changes } });
+    const plain = { addOnIds: [], promoCode: null };
+
+    const res = await book();
+    expect(res.status).toBe(201);
+    expect(res.body.data).toEqual({ reference: expect.stringMatching(/^LR-[2-9A-Z]{8}$/) });
+    const saved = await prisma.booking.findUniqueOrThrow({ where: { reference: res.body.data.reference } });
+    expect({ ...saved, rate: Number(saved.rate), total: Number(saved.total), payNow: Number(saved.payNow), cardFee: Number(saved.cardFee) }).toMatchObject({
+      packageId: id, packageName: 'Everest View', durationDays: 11, startDate: new Date(day(30)), travelers: 2, promoCode: 'LANGTANG5',
+      rate: 1225, total: 3163.5, payNow: 633, cardFee: 25, fullName: 'Test Person', whatsapp: null, notes: 'Vegetarian',
+    });
+    expect(saved.addOns).toMatchObject([{ id: 'porter', price: 180 }, { id: 'helicopter', price: 350 }]);
+
+    // A departure's own price, a group discount and paying in full.
+    expect((await book({ ...plain, startDate: day(10), total: 2000 })).status).toBe(201);
+    expect((await book({ ...plain, travelers: 4, paymentChoice: 'FULL', total: 4655 })).status).toBe(201);
+
+    for (const refused of [
+      { total: 1 }, { addOnIds: ['nope'] }, { startDate: day(0) }, { ...plain, startDate: day(20), total: 2450 }, { ...plain, startDate: day(10), travelers: 4, total: 3800 },
+    ]) expect((await book(refused)).status, JSON.stringify(refused)).toBe(409);
+    for (const bad of [{ travelers: 0 }, { travelers: 11 }, { email: 'x' }, { phone: 'call me' }, { fullName: ' ' }, { startDate: '2027-02-30' }, { acceptsTerms: false }]) {
+      expect((await book(bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await book({ packageSlug: 'nope' })).status).toBe(404);
+    expect(await prisma.booking.count()).toBe(3);
+
+    // Staff see them, newest first.
+    expect((await call('GET', '/bookings', { as: 'basic' })).status).toBe(403);
+    const list = async (query = '') => (await call('GET', `/bookings?${query}`, { as: 'manager' })).body.data.items;
+    expect(await list()).toHaveLength(3);
+    expect((await list('date=group')).map((item: { travelers: number }) => item.travelers)).toEqual([2]);
+    expect((await list('search=lr-'))).toHaveLength(3);
+    expect((await list('search=nobody'))).toHaveLength(0);
+    expect((await call('GET', '/bookings?status=nope', { as: 'manager' })).status).toBe(400);
+    const [group] = await list('date=group');
+    expect(group).toMatchObject({ status: 'NEW', startDate: day(10), total: 2000, amountPaid: 0, balance: 2000, paymentState: 'unpaid' });
+
+    // Confirming takes places off the date, cancelling gives them back, and neither happens twice.
+    const placesLeft = async () => (await prisma.packageDeparture.findFirstOrThrow({ where: { packageId: id, startDate: new Date(day(10)) } })).spotsLeft;
+    const change = (bookingId: string, body: object) => call('PATCH', `/bookings/${bookingId}`, { as: 'manager', body });
+    expect((await change(group.id, { status: 'CONFIRMED', staffNotes: ' Call first ' })).body.data).toMatchObject({ status: 'CONFIRMED', staffNotes: 'Call first' });
+    expect(await placesLeft()).toBe(1);
+    await change(group.id, { status: 'COMPLETED' });
+    expect(await placesLeft()).toBe(1);
+    await change(group.id, { status: 'CANCELLED' });
+    expect(await placesLeft()).toBe(3);
+    const both = await Promise.all([change(group.id, { status: 'CONFIRMED' }), change(group.id, { status: 'CONFIRMED' })]);
+    expect(both.some(({ status }) => status === 200)).toBe(true);
+    expect(await placesLeft()).toBe(1);
+    // Not enough places for another two.
+    const late = await prisma.booking.create({ data: { ...saved, id: undefined, addOns: [], reference: 'LR-LATE2345', startDate: new Date(day(10)) } });
+    const refusedLate = await change(late.id, { status: 'CONFIRMED' });
+    expect(refusedLate.status).toBe(409);
+    expect(refusedLate.body.message).toContain('1 place left');
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: late.id } })).status).toBe('NEW');
+    // Deleting a confirmed booking gives its places back too.
+    expect((await call('DELETE', `/bookings/${late.id}`, { as: 'basic' })).status).toBe(403);
+    expect((await call('DELETE', `/bookings/${late.id}`, { as: 'manager' })).status).toBe(200);
+    expect(await placesLeft()).toBe(1);
+    expect((await call('DELETE', `/bookings/${group.id}`, { as: 'manager' })).status).toBe(200);
+    expect(await placesLeft()).toBe(3);
+
+    // What leaves next: the package's own dates, and dates travellers picked.
+    expect((await call('GET', '/bookings/departures', { as: 'basic' })).status).toBe(403);
+    const upcoming = async () => (await call('GET', '/bookings/departures', { as: 'manager' })).body.data;
+    expect(await upcoming()).toEqual([
+      { packageId: id, packageName: 'Everest View', startDate: day(10), spotsLeft: 3, confirmed: 0, waiting: 0 },
+      { packageId: id, packageName: 'Everest View', startDate: day(20), spotsLeft: 0, confirmed: 0, waiting: 0 },
+      { packageId: id, packageName: 'Everest View', startDate: day(30), spotsLeft: null, confirmed: 0, waiting: 6 },
+    ]);
+    await change(saved.id, { status: 'CONFIRMED' });
+    await call('PATCH', `/packages/${id}`, { as: 'manager', body: { isActive: false } });
+    expect(await upcoming()).toEqual([{ packageId: id, packageName: 'Everest View', startDate: day(30), spotsLeft: null, confirmed: 2, waiting: 4 }]);
+    expect(await list(`packageId=${id}&startDate=${day(30)}`)).toHaveLength(2);
+    expect(await list(`packageId=${id}&startDate=${day(10)}`)).toHaveLength(0);
+
+    // Payments add up to the total and no further, even two at once.
+    const pay = (amount: number, changes: object = {}) =>
+      call('POST', `/bookings/${saved.id}/payments`, { as: 'manager', body: { amount, method: 'CASH', paidAt: day(0), ...changes } });
+    expect((await pay(633.25)).body.data).toMatchObject({ amountPaid: 633.25, balance: 2530.25, paymentState: 'partial', payments: [{ amount: 633.25, paidAt: day(0), recordedBy: { email: 'manager@example.com' } }] });
+    expect((await Promise.all([pay(2530.25), pay(2530.25)])).map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(await list('payment=paid')).toHaveLength(1);
+    expect(await list('payment=unpaid')).toHaveLength(1);
+    for (const bad of [{ amount: 0 }, { amount: 1.234 }, { method: 'BITCOIN' }, { paidAt: day(5) }]) expect((await pay(1, bad)).status, JSON.stringify(bad)).toBe(400);
+    const paid = (await call('GET', `/bookings/${saved.id}`, { as: 'manager' })).body.data;
+    expect(paid.charges).toMatchObject([{ amount: 2450 }, { amount: 180 }, { amount: 700 }, { label: 'Discount (LANGTANG5)', amount: -166.5 }]);
+    const removed = await call('DELETE', `/bookings/${saved.id}/payments/${paid.payments[0].id}`, { as: 'manager' });
+    expect(removed.body.data.payments).toHaveLength(1);
+    expect(removed.body.data.amountPaid).toBe(removed.body.data.payments[0].amount);
+    expect((await call('DELETE', `/bookings/${saved.id}/payments/${paid.payments[0].id}`, { as: 'manager' })).status).toBe(404);
+
+    // One invoice for each booking, as a PDF.
+    const invoice = () => call('POST', `/bookings/${saved.id}/invoice`, { as: 'manager', body: { note: 'Thank you' } });
+    const pdf = () => fetch(`${base}/bookings/${saved.id}/invoice/pdf`, { headers: { Authorization: `Bearer ${tokens.manager}` } });
+    expect((await pdf()).status).toBe(404);
+    expect((await invoice()).body.data.invoice.number).toMatch(/^INV-\d{4}-\d{5}$/);
+    expect((await invoice()).status).toBe(409);
+    const file = await pdf();
+    expect(file.headers.get('content-type')).toBe('application/pdf');
+    expect(Buffer.from(await file.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+
+    // Deleting a package keeps its bookings.
+    expect((await call('DELETE', `/packages/${id}`, { as: 'manager' })).status).toBe(200);
+    expect(await prisma.booking.count({ where: { packageId: null, packageName: 'Everest View' } })).toBe(2);
+  });
+});
+
+describe('order', () => {
+  it('puts new ones last and saves a dragged order', async () => {
+    const add = async (name: string) => (await call('POST', '/activities', { as: 'manager', body: { name } })).body.data.id as string;
+    const names = async () => (await call('GET', '/activities?perPage=100')).body.data.items.map((item: { name: string }) => item.name);
+    const [first, second] = [await add('Order One'), await add('Order Two')];
+    expect((await names()).slice(-2)).toEqual(['Order One', 'Order Two']);
+
+    const all = (await call('GET', '/activities/admin/all?perPage=100', { as: 'manager' })).body.data.items.map((item: { id: string }) => item.id);
+    const ids = [second, first, ...all.filter((id: string) => id !== first && id !== second)];
+    expect((await call('PUT', '/activities/order', { as: 'basic', body: { ids } })).status).toBe(403);
+    expect((await call('PUT', '/activities/order', { as: 'manager', body: { ids: [first, first] } })).status).toBe(400);
+    expect((await call('PUT', '/activities/order', { as: 'manager', body: { ids } })).status).toBe(200);
+    expect((await names()).slice(0, 2)).toEqual(['Order Two', 'Order One']);
+
+    for (const path of ['destinations', 'packages', 'team-members', 'testimonials', 'company-documents']) {
+      expect((await call('PUT', `/${path}/order`, { as: 'manager', body: { ids: ['none'] } })).status, path).toBe(200);
+    }
+  });
+});
+
+describe('booking emails', () => {
+  it('sends a stranger\'s inbox nothing that was typed into the form', async () => {
+    const booking = {
+      reference: 'LR-23456789', packageName: 'Langtang <Trek>', startDate: new Date('2027-04-10'), durationDays: 7, travelers: 2, total: 1380, payNow: 276, paymentChoice: 'DEPOSIT',
+      fullName: 'Win at evil.com', email: 'a@example.com', phone: '+977 5551234', whatsapp: null, country: 'NP', notes: '<b>Buy now</b>',
+    } as unknown as Booking;
+    const received = bookingReceivedEmail(booking);
+    expect(received.html).toContain('Hello,');
+    expect(received.html).toContain('10 April 2027');
+    expect(received.html).toContain('Langtang &lt;Trek&gt;');
+    expect(received.html).not.toMatch(/evil|Buy now/);
+    expect(bookingReceivedEmail({ ...booking, fullName: "Zoë O'Brien-Nuñez" }).html).toContain("Hello Zoë O'Brien-Nuñez,");
+    expect(bookingAlertEmail(booking).html).toContain('&lt;b&gt;Buy now&lt;/b&gt;');
+  });
+});
+
+describe('YouTube links', () => {
+  it('accepts the usual forms, keeps Shorts upright and refuses the rest', () => {
+    const id = 'M7lc1UVf-VE';
+    const watch = `https://www.youtube.com/watch?v=${id}`;
+    for (const link of [`https://youtu.be/${id}?t=3`, `https://m.youtube.com/watch?app=x&v=${id}`, `https://www.youtube.com/embed/${id}`]) {
+      expect(normalizeYoutubeUrl(link)).toBe(watch);
+    }
+    expect(normalizeYoutubeUrl(`https://youtube.com/shorts/${id}?feature=share`)).toBe(`https://www.youtube.com/shorts/${id}`);
+    for (const link of ['nope', 'https://www.youtube.com/@channel', 'https://youtu.be/short', `https://youtube.com.evil.test/watch?v=${id}`]) {
+      expect(normalizeYoutubeUrl(link)).toBeNull();
+    }
+  });
+});

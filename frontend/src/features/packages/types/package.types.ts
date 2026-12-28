@@ -1,0 +1,32 @@
+export const SEASONS = ["Jan-Mar", "Apr-May", "Jun-Aug", "Sep-Dec"] as const;
+export type Season = (typeof SEASONS)[number];
+
+interface Named {
+  slug: string;
+  name: string;
+}
+
+/** Where a package's pin goes on the home page's map of Nepal. */
+export interface MapLocation {
+  /** Slug of a region in features/regions/data/map-regions.ts. */
+  region: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface TravelPackage {
+  slug: string;
+  name: string;
+  image: string | null;
+  days: number;
+  /** US dollars, per person. */
+  price: number;
+  destination: Named;
+  activity: Named;
+  seasons: Season[];
+  isFeatured: boolean;
+  /** Null when it isn't on the map. */
+  mapLocation: MapLocation | null;
+  /** Only set when there are reviews to show. */
+  reviews?: { rating: number; count: number };
+}

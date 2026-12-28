@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.local
+*.zip
+*.log
+.DS_Store
+.next/
+
+# Exported designs, kept on this computer only
+/Designs/
