@@ -21,7 +21,7 @@ export function UsefulInformation({ topics }: { topics: InformationTopic[] }) {
   };
 
   return (
-    <section>
+    <section id="useful-info" className="lg:scroll-mt-3">
       <h2 className="font-display text-[32px] leading-tight text-ink">Useful Information</h2>
       <div className="mt-6 rounded-xl border border-brand-dark bg-surface p-4 sm:p-6">
         <div ref={tabs} role="tablist" aria-label="Useful information" onKeyDown={onKeyDown} className="flex flex-wrap gap-2 border-b border-line pb-2 text-sm sm:gap-4 print:hidden">

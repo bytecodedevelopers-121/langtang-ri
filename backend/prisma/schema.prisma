@@ -734,9 +734,11 @@ model BookingOptions {
 }
 
 model Booking {
-  id        String @id @default(cuid())
+  id           String  @id @default(cuid())
   /// What the traveller quotes, e.g. LR-7K2MQX9P.
-  reference String @unique
+  reference    String  @unique
+  /// Made by the visitor's browser. The same one again is the same booking, sent twice because the first answer got lost.
+  submissionId String? @unique
 
   packageId    String?
   package      Package? @relation(fields: [packageId], references: [id], onDelete: SetNull)

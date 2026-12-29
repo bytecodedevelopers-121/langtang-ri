@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { SeatsLeft } from "@/components/booking/SeatsLeft";
 import { TravelerStepper } from "@/components/booking/TravelerStepper";
 import { SelectInput, TextInput } from "@/components/forms/fields";
@@ -21,33 +21,9 @@ interface BookingCardProps {
   options: BookingOptions;
 }
 
-/** Below the site's sticky header. */
-const TOP = 94;
-const GAP = 16;
-
-/** Keeps the card in view beside the page. One that is taller than the screen sticks by its bottom, so its buttons are never cut off. */
-function useStickyTop() {
-  const card = useRef<HTMLDivElement>(null);
-  const [top, setTop] = useState(TOP);
-  useEffect(() => {
-    const element = card.current;
-    if (!element) return;
-    const update = () => setTop(Math.min(TOP, window.innerHeight - element.offsetHeight - GAP));
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    window.addEventListener("resize", update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, []);
-  return { card, top };
-}
-
 /** Choose a group departure or a private trip, see what it costs, and take that to the booking page. */
 export function BookingCard({ item, departures, groupPrices: allGroupPrices, options }: BookingCardProps) {
   const id = useId();
-  const { card, top } = useStickyTop();
   const earliest = useTomorrow();
   const open = departures.filter(({ spotsLeft }) => spotsLeft > 0);
   const [isPrivate, setIsPrivate] = useState(open.length === 0);
@@ -69,8 +45,8 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
   const href = departure ? routes.book(item.slug, { departure: departure.startDate, travelers }) : routes.book(item.slug, { isPrivate: true, date: privateDate, travelers });
 
   return (
-    <div ref={card} id="book" style={{ top }} className="scroll-mt-28 rounded-[20px] border border-brand bg-[#fff9f9] p-5 shadow-card lg:sticky">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
+    <div id="book" className="scroll-mt-28 rounded-[20px] border border-brand bg-[#fff9f9] p-5 shadow-card lg:py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5 lg:pb-3">
         <div>
           <p className="text-sm text-muted">Starts From</p>
           <p className="mt-1 font-serif text-[34px] leading-none font-semibold text-brand">
@@ -81,7 +57,7 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
         {rates.length > 1 && <p className="rounded-lg bg-[#effdf5] px-2.5 py-1.5 text-xs whitespace-nowrap text-[#25682a]">Group Discount</p>}
       </div>
 
-      <div role="group" aria-label="How would you like to travel?" className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-line bg-white p-1">
+      <div role="group" aria-label="How would you like to travel?" className="mt-4 grid grid-cols-2 gap-1 rounded-full lg:mt-3 border border-line bg-white p-1">
         {([["Group departure", false], ["Private trip", true]] as const).map(([label, value]) => (
           <button
             key={label}
@@ -89,7 +65,7 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
             aria-pressed={isPrivate === value}
             disabled={!value && open.length === 0}
             onClick={() => setIsPrivate(value)}
-            className={cn("h-10 min-w-0 rounded-full px-1 text-[13px] font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40", isPrivate === value ? "bg-brand text-white" : "text-ink hover:bg-blush")}
+            className={cn("h-10 min-w-0 rounded-full lg:h-9 px-1 text-[13px] font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40", isPrivate === value ? "bg-brand text-white" : "text-ink hover:bg-blush")}
           >
             {label}
           </button>
@@ -97,9 +73,9 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
       </div>
 
       {rates.length > 1 && (
-        <div className="mt-4">
+        <div className="mt-4 lg:mt-3">
           <p id={`${id}-sizes`} className="text-[13px] text-body">Price per person by group size</p>
-          <ul aria-labelledby={`${id}-sizes`} className="mt-2 grid grid-cols-2 gap-1.5">
+          <ul aria-labelledby={`${id}-sizes`} className={cn("mt-2 grid grid-cols-2 gap-1.5 lg:mt-1.5", (rates.length === 3 || rates.length > 4) && "xl:grid-cols-3")}>
             {rates.map((row) => {
               const isCurrent = travelers >= row.from && travelers <= row.to;
               return (
@@ -109,10 +85,10 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
                     aria-pressed={isCurrent}
                     disabled={row.from > max}
                     onClick={() => setTravelers(row.from)}
-                    className={cn("w-full rounded-[10px] border px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45", isCurrent ? "border-brand bg-white ring-1 ring-brand" : "border-line bg-surface enabled:hover:border-muted")}
+                    className={cn("w-full rounded-[10px] border px-2.5 py-2 text-left whitespace-nowrap lg:py-1 xl:px-2 transition-colors disabled:cursor-not-allowed disabled:opacity-45", isCurrent ? "border-brand bg-white ring-1 ring-brand" : "border-line bg-surface enabled:hover:border-muted")}
                   >
                     <span className={cn("block text-xs", isCurrent ? "text-brand" : "text-muted")}>{row.size}</span>
-                    <strong className="text-[15px] text-ink">{formatUsd(row.rate)}</strong>
+                    <strong className="block text-[15px] text-ink lg:leading-5 xl:text-sm">{formatUsd(row.rate)}</strong>
                   </button>
                 </li>
               );
@@ -121,9 +97,9 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-x-2 gap-y-3">
+      <div className="mt-4 flex flex-wrap gap-x-2 gap-y-3 lg:mt-3">
         <div className="min-w-0 grow basis-[142px]">
-          <label htmlFor={`${id}-date`} className="mb-2 block text-[13px] text-ink">{departure ? "Departure Date" : "Trip Start Date"}</label>
+          <label htmlFor={`${id}-date`} className="mb-2 block text-[13px] lg:mb-1.5 text-ink">{departure ? "Departure Date" : "Trip Start Date"}</label>
           {departure ? (
             <SelectInput id={`${id}-date`} value={departure.startDate} onChange={(event) => setDepartureDate(event.target.value)} className="text-sm">
               {departures.map(({ startDate, spotsLeft }) => (
@@ -135,11 +111,11 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
           )}
         </div>
         <div className="min-w-0 grow basis-[118px]">
-          <p id={`${id}-travelers`} className="mb-2 text-[13px] text-ink">Travelers</p>
+          <p id={`${id}-travelers`} className="mb-2 text-[13px] text-ink lg:mb-1.5">Travelers</p>
           <TravelerStepper labelledBy={`${id}-travelers`} value={travelers} max={max} onChange={setTravelers} className="px-1.5"><strong className="text-base text-ink">{travelers}</strong></TravelerStepper>
         </div>
       </div>
-      <div className="mt-3 flex min-h-6 flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="mt-3 flex min-h-6 flex-wrap lg:mt-2 items-center justify-between gap-3 text-xs">
         {departure ? (
           <>
             <SeatsLeft count={departure.spotsLeft} />
@@ -150,12 +126,15 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-4">
+      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-4 lg:mt-3 lg:pt-2.5">
         <p className="text-ink">Estimated Total<span className="block text-xs text-muted">{travelers} × {formatUsd(rate)}</span></p>
         <p role="status" className="font-serif text-2xl font-bold text-brand">{formatUsd(rate * travelers)}</p>
       </div>
-      <ButtonLink href={href} arrow className="mt-4 h-[54px] w-full">Book Now</ButtonLink>
-      <ButtonLink href={routes.contact} variant="outline" className="mt-2.5 h-[54px] w-full">Send an inquiry</ButtonLink>
+      {/* Side by side on a laptop's low screen, so that the whole card fits. */}
+      <div className="mt-4 grid gap-2.5 lg:mt-3 xl:[@media(max-height:760px)]:grid-cols-2">
+        <ButtonLink href={href} arrow className="h-[54px]! w-full px-3! lg:h-12!">Book Now</ButtonLink>
+        <ButtonLink href={routes.contact} variant="outline" className="h-[54px]! w-full px-3! lg:h-12!">Send an inquiry</ButtonLink>
+      </div>
     </div>
   );
 }

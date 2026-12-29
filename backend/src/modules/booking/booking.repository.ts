@@ -32,6 +32,10 @@ export class BookingRepository {
     return this.prisma.booking.findUnique({ where: { id }, include: DETAILS });
   }
 
+  findBySubmission(submissionId: string) {
+    return this.prisma.booking.findUnique({ where: { submissionId }, select: { reference: true } });
+  }
+
   /** Newest first. */
   findMany(where: Prisma.BookingWhereInput, options: { skip: number; take: number }) {
     return this.prisma.booking.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], ...options });

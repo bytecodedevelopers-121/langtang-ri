@@ -12,7 +12,7 @@ export function Itinerary({ intro, days }: { intro: string; days: ItineraryDay[]
   };
 
   return (
-    <section id="itinerary">
+    <section id="itinerary" className="lg:scroll-mt-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-display text-[32px] leading-tight text-ink">{days.length}-Day Itinerary</h2>
         <div className="flex gap-2 text-sm print:hidden">

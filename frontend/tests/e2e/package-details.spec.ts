@@ -60,6 +60,55 @@ test("shows the reviews one at a time below the useful information, with a link 
   await expect(page).toHaveURL(/\/testimonials$/);
 });
 
+for (const width of [390, 1440]) {
+  test(`the links above the overview lead to each section and mark it, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/packages/everest-panorama");
+    const links = page.getByRole("navigation", { name: "On this page" });
+    await expect(links.getByRole("link")).toHaveText(["Overview", "Itinerary", "Trip Map", "Cost Details", "Dates & Price", "Useful Info"]);
+    for (const [label, id] of [["Useful Info", "useful-info"], ["Trip Map", "trip-map"], ["Cost Details", "cost"], ["Dates & Price", "dates"], ["Itinerary", "itinerary"], ["Overview", "overview"]] as const) {
+      const link = links.getByRole("link", { name: label });
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "location");
+      await expect(link).toBeInViewport({ ratio: 1 });
+      // Below the links, not behind them.
+      await expect.poll(async () => {
+        const [bar, section] = [await links.boundingBox(), await page.locator(`#${id}`).boundingBox()];
+        return Math.round(section!.y - bar!.y - bar!.height);
+      }).toBeGreaterThanOrEqual(0);
+    }
+  });
+}
+
+test("the site's header makes way for the section links, and comes back above and below them", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const header = page.getByRole("banner");
+  const links = page.getByRole("navigation", { name: "On this page" });
+  await expect(header).toBeInViewport();
+  await links.getByRole("link", { name: "Itinerary" }).click();
+  await expect(header).not.toBeInViewport();
+  await expect.poll(async () => (await links.boundingBox())!.y).toBe(0);
+
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  await expect(links).not.toBeInViewport();
+  await expect(header).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(header).toBeInViewport();
+});
+
+for (const [width, height] of [[1280, 650], [1366, 720], [1440, 900], [1920, 1080]] as const) {
+  test(`the whole booking card stays in view on a ${width}×${height} screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/packages/everest-panorama");
+    const links = page.getByRole("navigation", { name: "On this page" });
+    await links.getByRole("link", { name: "Cost Details" }).click();
+    await expect.poll(async () => (await page.locator("#cost").boundingBox())!.y).toBeLessThan(120);
+    const [bar, card] = [(await links.boundingBox())!, (await page.locator("#book").boundingBox())!];
+    expect(card.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(card.y + card.height).toBeLessThanOrEqual(height);
+  });
+}
+
 test("opens the trip map full screen", async ({ page }) => {
   await page.goto("/packages/everest-panorama");
   await page.getByRole("button", { name: /View map/ }).click();
@@ -136,6 +185,34 @@ test("needs the required details, explains a refusal, then saves the booking", a
     packageSlug: "everest-panorama", isGroupDate: true, travelers: 2, promoCode: "LANGTANG5", depositPercent: 10, total: 2327.5,
     fullName: "Test Person", country: "NP", phone: "+977 555 234 5678", acceptsTerms: true,
   });
+});
+
+test("a booking whose answer got lost is sent again as the same one", async ({ page }) => {
+  const sent: { submissionId: string }[] = [];
+  await page.route("**/api/bookings", (route) => {
+    sent.push(route.request().postDataJSON());
+    if (sent.length === 1) return route.abort();
+    return route.fulfill({ status: sent.length === 2 ? 502 : 409, headers: { "Access-Control-Allow-Origin": "*" }, json: { status: "error", message: "This departure is sold out.", data: null } });
+  });
+  await page.goto("/book/everest-panorama");
+  await page.getByLabel("Full Name").fill("Test Person");
+  await page.getByLabel("Email Address").fill("test@example.com");
+  await page.getByLabel("Country / Nationality").selectOption("NP");
+  await page.getByLabel("Phone Number").fill("555 234 5678");
+  await page.getByLabel(/I accept/).check();
+  const submit = page.getByRole("button", { name: "Place My Booking" });
+  for (const message of [/couldn’t save your booking/, /couldn’t save your booking/, "This departure is sold out.", "This departure is sold out."]) {
+    const count = sent.length;
+    await submit.click();
+    await expect.poll(() => sent.length).toBe(count + 1);
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(submit).toBeEnabled();
+  }
+  const ids = sent.map(({ submissionId }) => submissionId);
+  expect(ids[0]).toMatch(/^[0-9a-f]{32}$/);
+  expect(ids.slice(1, 3)).toEqual([ids[0], ids[0]]);
+  // Refused for certain, so the next one is a new booking.
+  expect(ids[3]).not.toBe(ids[0]);
 });
 
 test("a group departure takes no more travelers than it has seats, and a private trip takes none of them", async ({ page }) => {

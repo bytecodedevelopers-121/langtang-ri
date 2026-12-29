@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 
-export const api = (data: unknown, statusCode = 200) => ({
+export const api = (data: unknown, statusCode = 200, message = "") => ({
   status: statusCode,
   contentType: "application/json",
-  body: JSON.stringify({ status: statusCode < 400 ? "success" : "error", statusCode, message: "", data }),
+  body: JSON.stringify({ status: statusCode < 400 ? "success" : "error", statusCode, message, data }),
 });
 
 export const listOf = (items: unknown[], { page = 1, total = items.length, perPage = 20 } = {}) => {

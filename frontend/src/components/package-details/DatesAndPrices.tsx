@@ -8,7 +8,7 @@ import { formatDateRange, formatUsd, formatWeekday } from "@/lib/format";
 
 export function DatesAndPrices({ slug, days, intro, departures }: { slug: string; days: number; intro: string; departures: PackageDeparture[] }) {
   return (
-    <section id="dates">
+    <section id="dates" className="lg:scroll-mt-3">
       <h2 className="font-display text-[32px] leading-tight text-ink">Dates &amp; prices</h2>
       <RichText html={intro} className="mt-6 leading-[26px] tracking-[0.025em]" />
       <ul className="mt-8 divide-y divide-[#e4d9d5] rounded-xl border border-[#e4d9d5]">

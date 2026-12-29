@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type ReactNode, type SubmitEvent } from "react";
+import { Suspense, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { readPhone } from "@/components/forms/PhoneInput";
-import { createBooking } from "@/features/bookings/api/create-booking";
+import { createBooking, newSubmissionId } from "@/features/bookings/api/create-booking";
 import type { Country } from "@/features/bookings/data/countries";
 import { groupPricesOn, priceOn, quote } from "@/features/bookings/lib/quote";
 import type { BookingOptions, PaymentChoice, PromoCode } from "@/features/bookings/types/booking.types";
@@ -65,6 +65,8 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
+  /** The last one that got no answer. Sent again unchanged, it is the same booking. */
+  const unanswered = useRef<{ content: string; id: string } | null>(null);
   const hasAddOns = options.addOns.length > 0;
 
   const isPrivate = wantsPrivate || open.length === 0;
@@ -89,7 +91,7 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
 
     setIsSending(true);
     setError("");
-    const result = await createBooking({
+    const booking = {
       packageSlug: item.slug,
       isGroupDate: !isPrivate,
       startDate: date,
@@ -105,10 +107,16 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
       whatsapp: text("whatsapp"),
       notes: text("notes"),
       acceptsTerms: form.has("terms"),
-    });
+    };
+    const content = JSON.stringify(booking);
+    const submissionId = unanswered.current?.content === content ? unanswered.current.id : newSubmissionId();
+    const result = await createBooking({ ...booking, submissionId });
     setIsSending(false);
     if ("error" in result) {
       setError(result.error);
+      unanswered.current = result.isUnanswered ? { content, id: submissionId } : null;
+      // It may have been saved, and its seats taken. Showing them as gone would stop the traveler from trying again.
+      if (result.isUnanswered) return;
       // The seats or the price may have changed: show the latest. What was typed stays.
       router.refresh();
     } else setReference(result.reference);

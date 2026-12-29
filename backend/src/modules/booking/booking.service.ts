@@ -70,8 +70,25 @@ export class BookingService {
     private bookingOptions: BookingOptionsService,
   ) {}
 
-  /** Saves the booking, holds its places on a group departure, and emails the traveller and staff. Takes no payment. */
+  /** Saves the booking, or finds it if this is a repeat of one that was already saved. */
   async create(dto: CreateBookingDtoType) {
+    const { submissionId } = dto;
+    if (!submissionId) return this.createNew(dto);
+    // Before any other check: the first one may have taken the last seats.
+    const saved = await this.repository.findBySubmission(submissionId);
+    if (saved) return saved;
+    try {
+      return await this.createNew(dto);
+    } catch (err) {
+      // Both arrived at once, and the other was saved first.
+      const other = await this.repository.findBySubmission(submissionId);
+      if (other) return other;
+      throw err;
+    }
+  }
+
+  /** Holds the places on a group departure, and emails the traveller and staff. Takes no payment. */
+  private async createNew(dto: CreateBookingDtoType) {
     const { packageSlug, isGroupDate, startDate, travelers, addOnIds, depositPercent, fullName, email, country, phone, whatsapp, notes } = dto;
     const options = await this.bookingOptions.current();
     if (!options.isOpen) throw new ApiError(409, 'We are not taking bookings on the website at the moment. Please contact us instead.');
@@ -113,6 +130,7 @@ export class BookingService {
 
     const booking = await this.repository.create({
       reference: newReference(),
+      submissionId: dto.submissionId,
       packageId: trip.id,
       packageName: trip.name,
       durationDays: trip.durationDays,

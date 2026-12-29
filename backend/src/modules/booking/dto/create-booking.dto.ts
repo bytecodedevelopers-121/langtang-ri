@@ -4,6 +4,8 @@ import { GROUP_LIMIT } from '../../booking-options/dto';
 const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((text) => text || null);
 
 export const CreateBookingDto = z.object({
+  /** Optional, for pages that were opened before the website sent it. */
+  submissionId: z.string().regex(/^[0-9a-f]{32}$/).optional(),
   packageSlug: z.string().min(1).max(255),
   /** Joining one of the package's own departures, which has a limited number of places. Otherwise a private trip on any date. */
   isGroupDate: z.boolean(),

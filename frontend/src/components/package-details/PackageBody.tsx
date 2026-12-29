@@ -1,5 +1,6 @@
 import { CircleCheck } from "lucide-react";
 import { RichText, RichTextItem } from "@/components/ui/RichText";
+import { packageSections } from "@/features/packages/lib/package-sections";
 import type { PackageDetails } from "@/features/packages/types/package-details.types";
 import type { TravelPackage } from "@/features/packages/types/package.types";
 import type { Testimonial } from "@/features/testimonials/types/testimonial.types";
@@ -13,11 +14,12 @@ import { UsefulInformation } from "./UsefulInformation";
 /** The page's main column. Sections with nothing in them are left out. */
 export function PackageBody({ item, details, reviews }: { item: TravelPackage; details: PackageDetails; reviews: Testimonial[] }) {
   const { headline, overview, highlights, itinerary, included, excluded, departures, tripMaps, information } = details;
+  const shown = new Set(packageSections(details).map(({ id }) => id));
 
   return (
     <div className="min-w-0 space-y-10 divide-y divide-line [&>*:not(:last-child)]:pb-10">
-      {(headline || overview || highlights.length > 0) && (
-        <section>
+      {shown.has("overview") && (
+        <section id="overview" className="lg:scroll-mt-3">
           <h2 className="font-display text-[32px] leading-tight text-ink">{headline || "Overview"}</h2>
           <RichText html={overview} className="mt-6 leading-[26px] tracking-[0.025em]" />
           {highlights.length > 0 && (
@@ -32,11 +34,11 @@ export function PackageBody({ item, details, reviews }: { item: TravelPackage; d
           )}
         </section>
       )}
-      {itinerary.length > 0 && <Itinerary intro={details.itineraryIntro} days={itinerary} />}
-      {(included.length > 0 || excluded.length > 0) && <IncludedLists included={included} excluded={excluded} />}
-      {departures.length > 0 && <DatesAndPrices slug={item.slug} days={item.days} intro={details.departuresIntro} departures={departures} />}
-      {tripMaps.length > 0 && <TripMaps maps={tripMaps} tripName={item.name} />}
-      {information.length > 0 && <UsefulInformation topics={information} />}
+      {shown.has("itinerary") && <Itinerary intro={details.itineraryIntro} days={itinerary} />}
+      {shown.has("trip-map") && <TripMaps maps={tripMaps} tripName={item.name} />}
+      {shown.has("cost") && <IncludedLists included={included} excluded={excluded} />}
+      {shown.has("dates") && <DatesAndPrices slug={item.slug} days={item.days} intro={details.departuresIntro} departures={departures} />}
+      {shown.has("useful-info") && <UsefulInformation topics={information} />}
       {reviews.length > 0 && <TravellerReviews reviews={reviews} />}
     </div>
   );

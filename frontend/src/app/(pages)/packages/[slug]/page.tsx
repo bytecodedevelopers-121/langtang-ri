@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { BookingCard } from "@/components/package-details/BookingCard";
+import { ExchangeRates } from "@/components/package-details/ExchangeRates";
 import { MobileBookingBar } from "@/components/package-details/MobileBookingBar";
 import { PackageActions } from "@/components/package-details/PackageActions";
 import { PackageBody } from "@/components/package-details/PackageBody";
 import { PackageFacts } from "@/components/package-details/PackageFacts";
 import { RouteExplorer } from "@/components/package-details/RouteExplorer";
+import { SectionNav } from "@/components/package-details/SectionNav";
+import { StickyColumn } from "@/components/package-details/StickyColumn";
 import { PackageCard } from "@/components/packages/PackageCard";
 import { BreadcrumbBar } from "@/components/sections/BreadcrumbBar";
 import { Container } from "@/components/ui/Container";
@@ -13,8 +16,10 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { routes } from "@/config/routes";
 import { getBookingOptions } from "@/features/bookings/api/get-booking-options";
 import { lowestRate } from "@/features/bookings/lib/quote";
+import { getExchangeRates } from "@/features/exchange-rates/api/get-exchange-rates";
 import { getPackage, getPackageDetails, getRelatedPackages } from "@/features/packages/api/get-package-details";
 import { getPackages } from "@/features/packages/api/get-packages";
+import { packageSections } from "@/features/packages/lib/package-sections";
 import type { PackageDetails } from "@/features/packages/types/package-details.types";
 import type { TravelPackage } from "@/features/packages/types/package.types";
 import { getPackageReviews } from "@/features/testimonials/api/get-testimonials";
@@ -54,7 +59,8 @@ export async function generateMetadata(props: PackagePageProps): Promise<Metadat
 
 export default async function PackagePage(props: PackagePageProps) {
   const item = await findPackage(props);
-  const [details, related, reviews, options] = await Promise.all([getPackageDetails(item), getRelatedPackages(item), getPackageReviews(item.slug), getBookingOptions()]);
+  const [details, related, reviews, options, rates] = await Promise.all([getPackageDetails(item), getRelatedPackages(item), getPackageReviews(item.slug), getBookingOptions(), getExchangeRates()]);
+  const sections = details ? packageSections(details) : [];
   const { departures, groupPrices } = details ?? { departures: [], groupPrices: [] };
   const title = `${item.name} – ${item.days} ${item.days === 1 ? "Day" : "Days"}`;
 
@@ -89,12 +95,21 @@ export default async function PackagePage(props: PackagePageProps) {
           )}
         </div>
         <div className="mt-7"><PackageFacts item={item} details={details} /></div>
-
-        <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-[minmax(0,866fr)_minmax(0,400fr)] lg:gap-[54px]">
-          <aside aria-label="Book this trip" className="min-w-0 lg:order-2 print:hidden"><BookingCard item={item} departures={departures} groupPrices={groupPrices} options={options} /></aside>
-          {details && <PackageBody item={item} details={details} reviews={reviews} />}
-        </div>
       </Container>
+
+      {/* The links stay in view only as long as the sections do. */}
+      <div className="mt-12 lg:mt-16">
+        {sections.length > 1 && <SectionNav sections={sections} />}
+        <Container className="grid gap-10 pt-10 lg:grid-cols-[minmax(0,866fr)_minmax(0,400fr)] lg:gap-[54px] lg:pt-12">
+          <aside aria-label="Book this trip" className="min-w-0 lg:order-2 print:hidden">
+            <StickyColumn>
+              <BookingCard item={item} departures={departures} groupPrices={groupPrices} options={options} />
+              {rates.length > 0 && <ExchangeRates rates={rates} from={from} />}
+            </StickyColumn>
+          </aside>
+          {details && <PackageBody item={item} details={details} reviews={reviews} />}
+        </Container>
+      </div>
 
       {related.length > 0 && (
         <section className="py-16 lg:py-20 print:hidden">

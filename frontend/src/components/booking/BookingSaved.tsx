@@ -8,7 +8,7 @@ export function BookingSaved({ reference, seats }: { reference: string; /** Held
       <p className="mt-4">Your booking reference is</p>
       <p className="mt-1 text-2xl font-bold tracking-wide text-brand">{reference}</p>
       {seats > 0 && <p className="mx-auto mt-4 max-w-md leading-[26px]">We are holding {seats} {seats === 1 ? "seat" : "seats"} for you on this departure.</p>}
-      <p className="mx-auto mt-4 max-w-md leading-[26px]">Please keep it for when you contact us. No payment has been taken.</p>
+      <p className="mx-auto mt-4 max-w-md leading-[26px]">Please keep the reference for when you contact us. No payment has been taken.</p>
     </FormSaved>
   );
 }

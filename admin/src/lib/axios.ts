@@ -71,10 +71,10 @@ axiosInstance.interceptors.response.use(
 
     const originalRequest = error.config as RetryableRequestConfig | undefined;
     const isUnauthorized = error.response?.status === 401;
-    const isRefreshCall = originalRequest?.url?.includes("/auth/refresh");
+    // For these, 401 is the answer itself: a wrong password, or a session that has ended.
+    const isSigningIn = ["/auth/refresh", "/auth/login"].some((path) => originalRequest?.url?.includes(path));
 
-    // Don't attempt refresh on refresh call itself or non-401 errors
-    if (!isUnauthorized || !originalRequest || originalRequest._retry || isRefreshCall) {
+    if (!isUnauthorized || !originalRequest || originalRequest._retry || isSigningIn) {
       return Promise.reject(error);
     }
 

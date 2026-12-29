@@ -697,6 +697,18 @@ describe('bookings', () => {
     expect(await placesLeft()).toBe(0);
     await prisma.packageDeparture.updateMany({ where: { packageId: id, startDate: new Date(day(10)) }, data: { spotsLeft: 1 } });
 
+    // The answer got lost, so the same booking comes again: it is still one booking, even when it took the last seat, or both arrive at once.
+    const count = await prisma.booking.count();
+    const again = { ...joinGroup, travelers: 1, total: 1000, submissionId: 'a'.repeat(32) };
+    const repeats = [...(await Promise.all([book(again, '10.0.3.5'), book(again, '10.0.3.5')])), await book(again, '10.0.3.5')];
+    expect(repeats.map(({ status }) => status)).toEqual([201, 201, 201]);
+    expect(new Set(repeats.map(({ body }) => body.data.reference)).size).toBe(1);
+    expect(await prisma.booking.count()).toBe(count + 1);
+    expect(await placesLeft()).toBe(0);
+    expect((await book({ submissionId: 'x' }, '10.0.3.5')).status).toBe(400);
+    await prisma.booking.delete({ where: { submissionId: again.submissionId } });
+    await prisma.packageDeparture.updateMany({ where: { packageId: id, startDate: new Date(day(10)) }, data: { spotsLeft: 1 } });
+
     // Staff see them, newest first.
     expect((await call('GET', '/bookings', { as: 'basic' })).status).toBe(403);
     const list = async (query = '') => (await call('GET', `/bookings?${query}`, { as: 'manager' })).body.data.items;

@@ -1,6 +1,7 @@
 import type { ApiEnvelope } from "@/types/api.types";
 
-export type SendResult<T> = { data: T } | { error: string };
+/** `isUnanswered`: it may have been saved all the same, because only the answer is missing. */
+export type SendResult<T> = { data: T } | { error: string; isUnanswered?: boolean };
 
 interface SendOptions {
   /** Shown when the API gives no reason that a visitor would understand. */
@@ -22,8 +23,8 @@ export async function sendToApi<T>(path: string, body: object, { failed, explain
     });
     const { data, message } = (await response.json()) as ApiEnvelope<T>;
     if (response.ok) return { data: data as T };
-    return { error: explained.includes(response.status) ? message : failed };
+    return { error: explained.includes(response.status) ? message : failed, isUnanswered: response.status >= 500 };
   } catch {
-    return { error: failed };
+    return { error: failed, isUnanswered: true };
   }
 }

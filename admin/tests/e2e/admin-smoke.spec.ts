@@ -11,6 +11,17 @@ test("signs in and reaches the dashboard", async ({ page }) => {
   await expect(page.getByRole("img", { name: "Langtang Ri" })).toBeVisible();
 });
 
+test("a wrong password is called that, and nobody is told they are offline", async ({ page }) => {
+  await mockApi(page, { signedIn: false });
+  await page.route(/\/api\/auth\/login/, (route) => route.fulfill(api(null, 401, "Invalid credentials")));
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("admin@example.com");
+  await page.locator("#password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Invalid credentials")).toBeVisible();
+  await expect(page.getByText("You are offline")).toHaveCount(0);
+});
+
 test("shows only what the user may open", async ({ page }) => {
   await mockApi(page, { permissions: ["read:blog"] });
   await page.goto("/blogs");

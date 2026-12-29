@@ -517,6 +517,29 @@ describe("weather", () => {
   });
 });
 
+describe("exchange rates", () => {
+  const rate = (iso3: string, unit: number, buy: string) => ({ currency: { iso3, unit }, buy });
+
+  it("are the latest published ones for one unit, and none when the service fails", async () => {
+    const { getExchangeRates } = await import("@/features/exchange-rates/api/get-exchange-rates");
+    const payload = [
+      { date: "2026-12-28", rates: [rate("USD", 1, "148.00")] },
+      { date: "2026-12-29", rates: [rate("INR", 100, "160.00"), rate("CHF", 1, "172.63"), rate("USD", 1, "149.30")] },
+      { date: "2026-12-30", rates: [] },
+    ];
+    fetchMock.mockResolvedValueOnce(reply({ data: { payload } }));
+    expect(await getExchangeRates()).toEqual([
+      { code: "USD", name: "US Dollar", rate: 149.3 },
+      { code: "INR", name: "Indian Rupee", rate: 1.6 },
+    ]);
+
+    fetchMock.mockResolvedValueOnce(reply({}, 503));
+    expect(await getExchangeRates()).toEqual([]);
+    fetchMock.mockResolvedValueOnce(reply({ data: null }));
+    expect(await getExchangeRates()).toEqual([]);
+  });
+});
+
 describe("search engine texts of a fixed page", () => {
   it("come from the admin, each empty part from the website", async () => {
     const { fixedPageMetadata } = await import("@/lib/seo/page-metadata");

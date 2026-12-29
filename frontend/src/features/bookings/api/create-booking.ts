@@ -2,6 +2,8 @@ import { sendToApi } from "@/lib/api/send-to-api";
 
 /** Mirrors backend/src/modules/booking/dto/create-booking.dto.ts. */
 export interface NewBooking {
+  /** The same for every try at sending one booking, so that it is saved only once. See `newSubmissionId`. */
+  submissionId: string;
   packageSlug: string;
   /** Joining a group departure, which takes seats on it. Otherwise a private trip. */
   isGroupDate: boolean;
@@ -22,7 +24,10 @@ export interface NewBooking {
   acceptsTerms: boolean;
 }
 
-export type BookingResult = { reference: string } | { error: string };
+export type BookingResult = { reference: string } | { error: string; isUnanswered?: boolean };
+
+/** Not `crypto.randomUUID`, which browsers offer on https only. */
+export const newSubmissionId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 const FAILED = "We couldn’t save your booking. Please check your details and your connection, then try again.";
 // The API words these for the traveller: the package has gone, the price or places changed, or too many tries.
