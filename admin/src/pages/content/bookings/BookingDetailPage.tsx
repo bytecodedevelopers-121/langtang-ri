@@ -40,7 +40,7 @@ export default function BookingDetailPage() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <Badge {...BOOKING_STATUSES[booking.status]} />
-            <Badge label={tripKind(booking)} variant={booking.isGroupDate ? "purple" : "blue"} />
+            <Badge label={tripKind(booking)} variant={booking.isGroupDate ? "purple" : "gray"} />
             <span className="mr-auto text-sm text-gray-500">Received {formatDateTime(booking.createdAt)}</span>
             {canEdit && <BookingStatusActions booking={booking} isSaving={update.isPending} onChange={(status) => save(update.mutateAsync)({ status })} />}
           </div>

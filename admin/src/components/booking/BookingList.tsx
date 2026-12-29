@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { CalendarDays, Layers, PlaneTakeoff, UserRound } from "lucide-react";
+import { Layers, PlaneTakeoff, UserRound } from "lucide-react";
 import { Tabs } from "@/components/layout/Tabs";
 import { ListFilters, type ListFilter } from "@/components/resource/ListFilters";
 import { DataTable, type DataTableColumn } from "@/components/table/DataTable";
@@ -122,7 +122,7 @@ export function BookingList({ trip }: BookingListProps) {
       {isError && <Alert variant="error" message={getErrorMessage(error)} />}
       <div>
         <ListFilters list={list} filters={filters} searchPlaceholder="Name, email, phone or reference…" />
-        {narrowedTo.length > 0 && !isNamedByFilter && <FilterChip label={`Only ${narrowedTo.join(", ")}`} onClear={() => list.set({ packageId: "", startDate: "" })} />}
+        {narrowedTo.length > 0 && !isNamedByFilter && <FilterChip label={`Only ${narrowedTo.join(", ")}`} onClear={() => list.set({ packageId: "", startDate: "", date: kind === "group" ? "" : kind })} />}
         <DataTable
           columns={[traveller, tripColumn, ...DETAILS]}
           data={items}

@@ -115,7 +115,7 @@ export default function PackageDetailPage() {
               <PackageGroupPricesForm defaultValues={item.groupPrices} packagePrice={item.price} onSubmit={save(updateGroupPrices.mutateAsync)} />
             </TabPanel>
             <TabPanel name="departures" isOpen={tab === "departures"} onUnsavedChange={markUnsaved}>
-              <PackageDeparturesForm packageId={item.id} durationDays={item.durationDays} groupPrices={item.groupPrices} defaultValues={item.departures} intro={item.details?.departuresIntro ?? ""} packagePrice={item.price} onSubmit={save(updateDepartures.mutateAsync)} />
+              <PackageDeparturesForm durationDays={item.durationDays} groupPrices={item.groupPrices} defaultValues={item.departures} intro={item.details?.departuresIntro ?? ""} packagePrice={item.price} onSubmit={save(updateDepartures.mutateAsync)} />
             </TabPanel>
             {/* No form, so nothing to keep while it is closed. */}
             {tab === "bookings" && <BookingList trip={item} />}

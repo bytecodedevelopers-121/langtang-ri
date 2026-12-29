@@ -82,7 +82,7 @@ test("departures show their places, and several are added at once", async ({ pag
   await expect(rows.nth(2)).toContainText("Almost full");
   await expect(rows.nth(2)).toContainText("2 of them waiting for an answer");
   await expect(rows.nth(3)).toContainText("Full");
-  await expect(page.getByRole("link", { name: "Bookings for 10 Apr 2099" })).toHaveAttribute("href", "/bookings?packageId=p1&startDate=2099-04-10&date=group");
+  await expect(page.getByRole("link", { name: "Bookings for 10 Apr 2099" })).toHaveAttribute("href", "/packages/p1?tab=bookings&startDate=2099-04-10");
   await page.getByRole("button", { name: /^Completed/ }).click();
   await expect(rows.nth(1)).toContainText("01 May 2020");
   await page.getByRole("button", { name: /^All/ }).click();

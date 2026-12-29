@@ -76,7 +76,7 @@ packages too, and neither can be deleted while packages use it. Packages ticked 
 the footer; until any are ticked, the first twelve show.
 
 New packages start hidden, and a checklist shows what is missing before you switch them on. A package's overview, itinerary, what's included, route map, trip maps, group price, departures, useful information and SEO have their own tabs in the admin once it is created. Parts left empty don't
-show on its page. **Duplicate** starts a new package from an existing one, with everything but its departures and its SEO title and description. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
+show on its page. Its Bookings tab lists its own bookings. There and under Bookings, group departures and private trips are listed apart; opening a booking shows its payments, where staff record money received. **Duplicate** starts a new package from an existing one, with everything but its departures and its SEO title and description. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
 the `bookings` table and takes no payment online. 
 
 Its deposits, add-ons, group discounts, promo codes, card fee and largest group are set in the admin under Booking Options, and

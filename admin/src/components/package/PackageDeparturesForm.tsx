@@ -38,7 +38,6 @@ const matches = (filter: Filter, status: DepartureStatus) => filter === "all" ||
 const NEW_DEPARTURE: PackageDeparture = { startDate: "", price: null, spotsLeft: 10 };
 
 interface PackageDeparturesFormProps {
-  packageId: string;
   durationDays: number;
   defaultValues: SavedDeparture[];
   /** The text above them on the website. */
@@ -53,7 +52,7 @@ const toValues = (departures: SavedDeparture[], departuresIntro: string): FormVa
   departures: departures.map(({ startDate, price, spotsLeft }) => ({ startDate, price, spotsLeft, savedSpotsLeft: spotsLeft })),
 });
 
-export function PackageDeparturesForm({ packageId, durationDays, defaultValues, intro, packagePrice, groupPrices, onSubmit }: PackageDeparturesFormProps) {
+export function PackageDeparturesForm({ durationDays, defaultValues, intro, packagePrice, groupPrices, onSubmit }: PackageDeparturesFormProps) {
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: toValues(defaultValues, intro) });
   const { control, reset, setValue, formState: { errors, isDirty } } = form;
   const { fields, append, update, remove } = useFieldArray({ control, name: "departures" });

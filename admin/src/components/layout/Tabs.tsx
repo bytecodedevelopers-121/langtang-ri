@@ -22,9 +22,9 @@ const showTab = (tab: HTMLButtonElement | null) => tab?.scrollIntoView?.({ block
 
 export function Tabs({ tabs, value, onChange }: TabsProps) {
   return (
-    // Slides sideways when the tabs don’t fit, as on a phone.
+    // When the tabs don’t fit, they slide sideways on a phone and take a second row on anything wider.
     <div className="overflow-x-auto">
-      <div className="flex min-w-max gap-1 border-b border-gray-200">
+      <div className="flex gap-x-1 border-b border-gray-200 max-md:min-w-max md:flex-wrap">
         {tabs.map((tab) => (
           <button
             key={tab.value}
@@ -32,7 +32,7 @@ export function Tabs({ tabs, value, onChange }: TabsProps) {
             ref={value === tab.value ? showTab : undefined}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+              "-mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 py-2.5 whitespace-nowrap text-sm font-medium transition-colors",
               value === tab.value
                 ? "border-indigo-600 text-indigo-600"
                 : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800",
