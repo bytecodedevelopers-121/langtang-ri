@@ -53,7 +53,8 @@ const VISIBLE = { isActive: true, destination: { isActive: true }, activity: { i
 const MAX_UPCOMING_DEPARTURES = 300;
 
 const toDateText = (date: Date) => date.toISOString().slice(0, 10);
-const startOfToday = () => new Date(toDateText(new Date()));
+/** A trip can be booked until the day before it leaves. */
+const startOfTomorrow = () => new Date(toDateText(new Date(Date.now() + 86_400_000)));
 
 /** Dates without a time, so no time zone can move them to another day. */
 const toDeparture = ({ id, startDate, price, spotsLeft }: { id: string; startDate: Date; price: Prisma.Decimal | null; spotsLeft: number }) => ({
@@ -164,7 +165,7 @@ export class PackageService {
    * `hasOwnPrice` tells them apart, because an own price is used instead of the group prices.
    */
   async findBySlugPublic(slug: string) {
-    const found = await this.repository.findPublicBySlug({ slug, ...VISIBLE }, startOfToday());
+    const found = await this.repository.findPublicBySlug({ slug, ...VISIBLE }, startOfTomorrow());
     if (!found) throw new ApiError(404, 'Package not found');
     const item = toResponse(found);
     return {
@@ -175,7 +176,7 @@ export class PackageService {
   }
 
   async findUpcomingDepartures() {
-    const departures = await this.repository.findDepartures({ startDate: { gte: startOfToday() }, package: VISIBLE }, MAX_UPCOMING_DEPARTURES);
+    const departures = await this.repository.findDepartures({ startDate: { gte: startOfTomorrow() }, package: VISIBLE }, MAX_UPCOMING_DEPARTURES);
     return departures.map((departure) => ({
       ...toDeparture(departure),
       price: (departure.price ?? departure.package.price).toNumber(),

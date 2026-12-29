@@ -17,7 +17,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { useSave } from "@/hooks/useSave";
 import { countryName } from "@/lib/countryName";
 import { formatDateTime, formatDay } from "@/lib/formatDate";
-import { BOOKING_STATUSES } from "@/types/booking";
+import { BOOKING_STATUSES, tripKind } from "@/types/booking";
 
 const linkClass = "text-indigo-600 hover:underline";
 
@@ -54,7 +54,8 @@ export default function BookingDetailPage() {
                       "Package",
                       booking.package && canOpenPackage ? <Link className={linkClass} to={PATHS.PACKAGE_DETAIL(booking.package.id)}>{booking.packageName}</Link> : booking.packageName,
                     ],
-                    ["Start date", `${formatDay(booking.startDate)} (${booking.isGroupDate ? "group date" : "their own date"})`],
+                    ["Kind of trip", booking.placesHeld > 0 ? `${tripKind(booking)} (${booking.placesHeld} ${booking.placesHeld === 1 ? "place" : "places"} held)` : tripKind(booking)],
+                    ["Start date", formatDay(booking.startDate)],
                     ["Length", `${booking.durationDays} ${booking.durationDays === 1 ? "day" : "days"}`],
                     ["Travellers", booking.travelers],
                   ]}

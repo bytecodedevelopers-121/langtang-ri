@@ -5,6 +5,8 @@ const optionalText = (max: number) => z.string().trim().max(max).nullish().trans
 
 export const CreateBookingDto = z.object({
   packageSlug: z.string().min(1).max(255),
+  /** Joining one of the package's own departures, which has a limited number of places. Otherwise a private trip on any date. */
+  isGroupDate: z.boolean(),
   startDate: z.iso.date(),
   travelers: z.number().int().min(1).max(GROUP_LIMIT),
   addOnIds: z.array(z.string().max(50)).max(20).transform((ids) => [...new Set(ids)]),

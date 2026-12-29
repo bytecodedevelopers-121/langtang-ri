@@ -19,7 +19,7 @@ import { DepartureTable, type DepartureRow } from "./DepartureTable";
 /** Each departure is checked in its dialog. */
 const schema = z.object({
   departuresIntro: richTextField(2000),
-  departures: z.array(z.object({ startDate: z.string(), price: z.number().nullable(), spotsLeft: z.number() })).max(300, "Use at most 300 departures"),
+  departures: z.array(z.object({ startDate: z.string(), price: z.number().nullable(), spotsLeft: z.number(), savedSpotsLeft: z.number().optional() })).max(300, "Use at most 300 departures"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -50,19 +50,19 @@ interface PackageDeparturesFormProps {
 
 const toValues = (departures: SavedDeparture[], departuresIntro: string): FormValues => ({
   departuresIntro,
-  departures: departures.map(({ startDate, price, spotsLeft }) => ({ startDate, price, spotsLeft })),
+  departures: departures.map(({ startDate, price, spotsLeft }) => ({ startDate, price, spotsLeft, savedSpotsLeft: spotsLeft })),
 });
 
 export function PackageDeparturesForm({ packageId, durationDays, defaultValues, intro, packagePrice, groupPrices, onSubmit }: PackageDeparturesFormProps) {
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: toValues(defaultValues, intro) });
-  const { control, reset, formState: { errors, isDirty } } = form;
+  const { control, reset, setValue, formState: { errors, isDirty } } = form;
   const { fields, append, update, remove } = useFieldArray({ control, name: "departures" });
   const [filter, setFilter] = useState<Filter>("upcoming");
   /** `index` is null for a new one. */
   const [editing, setEditing] = useState<{ index: number | null; departure: PackageDeparture } | null>(null);
   const [removing, setRemoving] = useState<DepartureRow | null>(null);
 
-  // A booking confirmed meanwhile takes places. Without this, saving here would put the old number back.
+  // A booking made meanwhile takes places, so show the new number.
   const shownSaved = useRef(defaultValues);
   useEffect(() => {
     if (isDirty || shownSaved.current === defaultValues) return;
@@ -85,13 +85,25 @@ export function PackageDeparturesForm({ packageId, durationDays, defaultValues, 
   const finish = (departures: PackageDeparture[]) => {
     if (!editing) return;
     if (editing.index === null) append(departures, { shouldFocus: false });
-    else update(editing.index, departures[0]!);
+    else {
+      const [changed] = departures;
+      const { startDate, savedSpotsLeft } = fields[editing.index]!;
+      // On another date it is a new departure.
+      update(editing.index, { ...changed!, savedSpotsLeft: changed!.startDate === startDate ? savedSpotsLeft : undefined });
+    }
     setEditing(null);
     if (!departures.some((departure) => matches(filter, departureStatus(departure, 0, now)))) setFilter("all");
   };
 
+  const save = async (values: FormValues) => {
+    const isSaved = await onSubmit(values);
+    // Saving again must not add the same change twice.
+    if (isSaved) values.departures.forEach(({ spotsLeft }, index) => setValue(`departures.${index}.savedSpotsLeft`, spotsLeft));
+    return isSaved;
+  };
+
   return (
-    <FormShell form={form} onSubmit={onSubmit} submitLabel="Save Departures">
+    <FormShell form={form} onSubmit={save} submitLabel="Save Departures">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
@@ -127,10 +139,10 @@ export function PackageDeparturesForm({ packageId, durationDays, defaultValues, 
             onRemove={setRemoving}
           />
         ) : (
-          <p className="rounded-lg border border-dashed border-gray-300 px-3 py-8 text-center text-sm text-gray-500">{rows.length === 0 ? "No departures yet. Travellers can still ask for their own date." : "No departures like this."}</p>
+          <p className="rounded-lg border border-dashed border-gray-300 px-3 py-8 text-center text-sm text-gray-500">{rows.length === 0 ? "No departures yet. Travellers can still book a private trip." : "No departures like this."}</p>
         )}
         {errors.departures?.root && <p data-form-error className="text-xs text-red-600">{errors.departures.root.message}</p>}
-        <p className="text-xs text-gray-500">Confirming a booking takes its places off the date. Departures that have started stay here, but don’t show on the website.</p>
+        <p className="text-xs text-gray-500">A booking takes its places as soon as it is made; cancelling it gives them back. Private trips take none. Departures that have started stay here, but don’t show on the website.</p>
       </div>
 
       <RichTextField control={control} name="departuresIntro" label="Text above the departures" hint="Optional. Shown on the package page." minHeight={64} />
@@ -151,7 +163,7 @@ export function PackageDeparturesForm({ packageId, durationDays, defaultValues, 
         <ConfirmDialog
           isOpen
           title={`Remove ${formatDay(removing.startDate)}?`}
-          message={`${removing.booked + removing.waiting > 0 ? `${removing.booked + removing.waiting} travellers have booked this date. Their bookings stay, but nobody else can join. ` : ""}The website doesn’t change until you save.`}
+          message={`${removing.booked > 0 ? `${removing.booked} ${removing.booked === 1 ? "traveller has" : "travellers have"} booked this date. Their bookings stay, but nobody else can join. ` : ""}The website doesn’t change until you save.`}
           confirmLabel="Remove"
           onConfirm={() => {
             remove(removing.index);

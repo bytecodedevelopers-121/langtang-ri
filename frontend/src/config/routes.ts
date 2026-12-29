@@ -20,9 +20,13 @@ export const routes = {
   experiences: "/packages",
   packages: "/packages",
   package: (slug: string) => `/packages/${slug}`,
-  /** `date` (YYYY-MM-DD) and `travelers` fill in the form. */
-  book: (slug: string, { date, travelers }: { date?: string; travelers?: number } = {}) => {
-    const query = new URLSearchParams({ ...(date && { date }), ...(travelers && { travelers: String(travelers) }) }).toString();
+  /** What was already chosen fills in the form: the start date of a group `departure`, or a private trip and its `date`. Dates are YYYY-MM-DD. */
+  book: (slug: string, { departure, isPrivate, date, travelers }: { departure?: string; isPrivate?: boolean; date?: string; travelers?: number } = {}) => {
+    const query = new URLSearchParams({
+      ...(departure && { departure }),
+      ...(isPrivate && { trip: "private", ...(date && { date }) }),
+      ...(travelers && { travelers: String(travelers) }),
+    }).toString();
     return `/book/${slug}${query && `?${query}`}`;
   },
   blog: "/blog",

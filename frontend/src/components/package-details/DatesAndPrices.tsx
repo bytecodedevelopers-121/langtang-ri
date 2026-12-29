@@ -1,9 +1,10 @@
+import Link from "next/link";
+import { SeatsLeft } from "@/components/booking/SeatsLeft";
 import { ButtonLink } from "@/components/ui/Button";
 import { RichText } from "@/components/ui/RichText";
 import { routes } from "@/config/routes";
 import type { PackageDeparture } from "@/features/packages/types/package-details.types";
 import { formatDateRange, formatUsd, formatWeekday } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 export function DatesAndPrices({ slug, days, intro, departures }: { slug: string; days: number; intro: string; departures: PackageDeparture[] }) {
   return (
@@ -20,10 +21,10 @@ export function DatesAndPrices({ slug, days, intro, departures }: { slug: string
                 <h3 className="text-lg font-bold text-ink">{range}</h3>
                 <p className="mt-1.5 text-sm text-muted">{formatWeekday(startDate)} to {formatWeekday(endDate)} · {days} {days === 1 ? "Day" : "Days"}</p>
               </div>
-              <p className={cn("rounded-full px-4 py-1 text-xs", isOpen ? "bg-[#d6ffec] text-[#25682a]" : "bg-line text-body")}>{isOpen ? "Available" : "Sold Out"}</p>
+              <SeatsLeft count={spotsLeft} />
               <p className="font-display text-xl font-light text-ink">{formatUsd(price)}</p>
               {isOpen ? (
-                <ButtonLink href={routes.book(slug, { date: startDate })} aria-label={`Book Now: ${range}`} className="w-[130px] print:hidden">Book Now</ButtonLink>
+                <ButtonLink href={routes.book(slug, { departure: startDate })} aria-label={`Book Now: ${range}`} className="w-[130px] print:hidden">Book Now</ButtonLink>
               ) : (
                 <span className="hidden w-[130px] sm:block print:hidden" />
               )}
@@ -31,6 +32,9 @@ export function DatesAndPrices({ slug, days, intro, departures }: { slug: string
           );
         })}
       </ul>
+      <p className="mt-5 text-sm print:hidden">
+        Need a different date? <Link href={routes.book(slug, { isPrivate: true })} prefetch={false} className="font-bold text-brand hover:underline">Book a private trip</Link> on the day you choose.
+      </p>
     </section>
   );
 }

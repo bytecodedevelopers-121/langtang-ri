@@ -42,7 +42,7 @@ test("shows what needs attention, and opens it", async ({ page }) => {
   const departures = page.getByRole("region", { name: "Upcoming departures" });
   await expect(departures.getByRole("listitem").first()).toContainText("8 places left4 confirmed2 waiting for you");
   await departures.getByRole("link", { name: /Langtang Trek/ }).click();
-  await expect(page).toHaveURL(/\/bookings\?packageId=p1&startDate=2027-04-10$/);
+  await expect(page).toHaveURL(/\/bookings\?packageId=p1&startDate=2027-04-10&date=group$/);
   await expect(page.getByText("Only Langtang Trek, starting 10 Apr 2027")).toBeVisible();
   await page.getByRole("button", { name: "Show all" }).click();
   await expect(page).toHaveURL(/\/bookings$/);

@@ -80,9 +80,10 @@ test("carries the departure date into the booking and works out the price", asyn
   );
   await page.goto("/packages/everest-panorama");
   const departure = page.locator("#dates").getByRole("link", { name: /Book Now/ }).nth(1);
-  const date = new URL((await departure.getAttribute("href"))!, "http://x").searchParams.get("date")!;
+  const date = new URL((await departure.getAttribute("href"))!, "http://x").searchParams.get("departure")!;
   await departure.click();
-  await expect(page.getByLabel("Preferred Start Date")).toHaveValue(date);
+  await expect(page.getByLabel("Group departure")).toBeChecked();
+  await expect(page.locator(`input[name="departure"][value="${date}"]`)).toBeChecked();
 
   const trip = page.getByRole("region", { name: "Your trip" });
   await expect(trip).toContainText("Due to ConfirmUS$255");
@@ -130,10 +131,77 @@ test("needs the required details, explains a refusal, then saves the booking", a
   await submit.click();
   await expect(page.getByRole("heading", { name: "Your booking is saved" })).toBeFocused();
   await expect(page.getByText("LR-TEST2345")).toBeVisible();
+  await expect(page.getByText("We are holding 2 seats for you")).toBeVisible();
   expect(sent[1]).toMatchObject({
-    packageSlug: "everest-panorama", travelers: 2, promoCode: "LANGTANG5", depositPercent: 10, total: 2327.5,
+    packageSlug: "everest-panorama", isGroupDate: true, travelers: 2, promoCode: "LANGTANG5", depositPercent: 10, total: 2327.5,
     fullName: "Test Person", country: "NP", phone: "+977 555 234 5678", acceptsTerms: true,
   });
+});
+
+test("a group departure takes no more travelers than it has seats, and a private trip takes none of them", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/bookings", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, headers: { "Access-Control-Allow-Origin": "*" }, json: { status: "success", message: "", data: { reference: "LR-TEST2345" } } });
+  });
+  await page.goto("/packages/everest-panorama");
+  const card = page.getByRole("complementary", { name: "Book this trip" });
+  await expect(card.getByText("8 seats left")).toBeVisible();
+  await expect(card.getByRole("option", { name: /sold out/ })).toHaveCount(1);
+  await card.getByRole("button", { name: /7–10 travelers/ }).click();
+  await expect(card.getByRole("status").last()).toHaveText("US$7,717.50");
+  await card.getByRole("button", { name: "One traveler more" }).click();
+  await expect(card.getByRole("button", { name: "One traveler more" })).toBeDisabled();
+  await card.getByRole("link", { name: "Book Now" }).click();
+
+  await expect(page.getByText("You are taking every seat left on this departure.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "One traveler more" })).toBeDisabled();
+  const departures = page.locator('input[name="departure"]');
+  await expect(departures.nth(2)).toBeDisabled();
+  const groupDay = await departures.nth(1).inputValue();
+
+  await page.getByLabel("Private trip").check();
+  await page.getByRole("button", { name: "One traveler more" }).click();
+  await expect(page.getByRole("region", { name: "Your trip" })).toContainText("9 ×");
+  await page.getByLabel("Preferred Start Date").fill(groupDay);
+  await page.getByRole("button", { name: "Join it instead" }).click();
+  await expect(departures.nth(1)).toBeChecked();
+  await page.getByLabel("Private trip").check();
+
+  await page.getByLabel("Full Name").fill("Test Person");
+  await page.getByLabel("Email Address").fill("test@example.com");
+  await page.getByLabel("Country / Nationality").selectOption("NP");
+  await page.getByLabel("Phone Number").fill("555 234 5678");
+  await page.getByLabel(/I accept/).check();
+  await page.getByRole("button", { name: "Place My Booking" }).click();
+  await expect(page.getByRole("heading", { name: "Your booking is saved" })).toBeFocused();
+  await expect(page.getByText("We are holding")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ isGroupDate: false, startDate: groupDay, travelers: 9 });
+});
+
+test("a departure that has sold out can't be booked from an old link", async ({ page }) => {
+  await page.goto("/book/everest-panorama?departure=2020-01-01");
+  await expect(page.getByText("The departure you picked is full or no longer available.")).toBeVisible();
+  await expect(page.locator('input[name="departure"]:checked')).toHaveCount(0);
+});
+
+test("on a phone, Book Now asks how to travel", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/packages/everest-panorama");
+  await page.locator("#dates").scrollIntoViewIfNeeded();
+  const bookNow = page.getByRole("button", { name: "Book Now" });
+  await bookNow.click();
+  const dialog = page.getByRole("dialog", { name: "Book Everest Panorama Trek" });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await bookNow.click();
+  await dialog.getByRole("button", { name: /Group departure/ }).click();
+  await expect(dialog.getByRole("link")).toHaveCount(3);
+  await dialog.getByRole("button", { name: "Back" }).click();
+  await dialog.getByRole("link", { name: /Private trip/ }).click();
+  await expect(page.getByLabel("Private trip")).toBeChecked();
+  await expect(page.getByLabel("Preferred Start Date")).toHaveValue("");
 });
 
 test("an unknown package is a 404 on both pages", async ({ page }) => {

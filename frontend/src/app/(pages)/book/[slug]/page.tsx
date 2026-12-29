@@ -52,7 +52,6 @@ export default async function BookingPage(props: BookingPageProps) {
         <BookingForm
           item={item}
           facts={facts}
-          defaultDate={details?.departures.find(({ spotsLeft }) => spotsLeft > 0)?.startDate ?? ""}
           departures={details?.departures ?? []}
           groupPrices={details?.groupPrices ?? []}
           options={options}

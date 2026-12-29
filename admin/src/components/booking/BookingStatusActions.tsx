@@ -22,7 +22,7 @@ function explain({ to }: Step, { fullName, travelers, isGroupDate, placesHeld }:
   const onPlaces =
     to === "CANCELLED" && placesHeld > 0
       ? ` The ${places(placesHeld)} on this date will be open to others again.`
-      : to === "CONFIRMED" && isGroupDate && placesHeld === 0
+      : (to === "CONFIRMED" || to === "NEW") && isGroupDate && placesHeld === 0
         ? ` This takes ${places(travelers)} off what is left on this date.`
         : "";
   return `${fullName} is not emailed about this, so please tell them yourself.${onPlaces}`;

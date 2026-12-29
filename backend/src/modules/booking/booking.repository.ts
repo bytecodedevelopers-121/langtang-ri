@@ -1,4 +1,4 @@
-import { BookingStatus, Prisma, PrismaClient } from '@prisma/client';
+import { BookingStatus, Prisma, PrismaClient, type Booking } from '@prisma/client';
 import { ApiError } from '../../common/exceptions/api-error';
 
 const DETAILS = {
@@ -12,16 +12,20 @@ const DETAILS = {
 
 export type BookingWithDetails = Prisma.BookingGetPayload<{ include: typeof DETAILS }>;
 
-/** While a booking has one of these, its travellers take up places on its date. */
-const HOLDS_PLACES: BookingStatus[] = ['CONFIRMED', 'COMPLETED'];
+/** While a booking on a group departure has one of these, its travellers take up places on it. */
+const HOLDS_PLACES: BookingStatus[] = ['NEW', 'CONFIRMED', 'COMPLETED'];
 
 type Transaction = Prisma.TransactionClient;
 
 export class BookingRepository {
   constructor(private prisma: PrismaClient) {}
 
-  create(data: Prisma.BookingUncheckedCreateInput) {
-    return this.prisma.booking.create({ data });
+  /** On a group departure its places are taken at the same time. Returns null, and saves nothing, if there are too few left. */
+  create(data: Omit<Prisma.BookingUncheckedCreateInput, 'packageId' | 'startDate' | 'placesHeld'> & { packageId: string; startDate: Date }) {
+    return this.prisma.$transaction(async (tx) => {
+      if (data.isGroupDate && !(await this.takePlaces(tx, data))) return null;
+      return tx.booking.create({ data: { ...data, placesHeld: data.isGroupDate ? data.travelers : 0 } });
+    });
   }
 
   findById(id: string) {
@@ -37,10 +41,10 @@ export class BookingRepository {
     return this.prisma.booking.count({ where });
   }
 
-  /** Travellers on new and confirmed bookings from this day on, for each package, date and status. */
+  /** Travellers on new and confirmed bookings from this day on, for each package, date, kind of trip and status. */
   countUpcomingTravelers(from: Date) {
     return this.prisma.booking.groupBy({
-      by: ['packageId', 'packageName', 'startDate', 'status'],
+      by: ['packageId', 'packageName', 'startDate', 'isGroupDate', 'status'],
       where: { startDate: { gte: from }, status: { in: ['NEW', 'CONFIRMED'] } },
       _sum: { travelers: true },
     });
@@ -69,7 +73,7 @@ export class BookingRepository {
   }
 
   /**
-   * Moves a booking from one status to another, and takes or gives back its places on a group date.
+   * Moves a booking from one status to another, and takes or gives back its places on a group departure.
    * Returns whether the places left on the date changed.
    */
   changeStatus(id: string, from: BookingStatus, to: BookingStatus) {
@@ -80,17 +84,25 @@ export class BookingRepository {
       const booking = await tx.booking.findUniqueOrThrow({ where: { id } });
       const holds = HOLDS_PLACES.includes(to);
       if (holds === booking.placesHeld > 0) return false;
-      return holds ? this.takePlaces(tx, booking) : this.givePlacesBack(tx, booking);
+      return holds ? this.takePlacesAgain(tx, booking) : this.givePlacesBack(tx, booking);
     });
   }
 
-  private async takePlaces(tx: Transaction, { id, packageId, startDate, travelers }: { id: string; packageId: string | null; startDate: Date; travelers: number }) {
-    if (!packageId) return false;
-    const date = { packageId, startDate };
-    const taken = await tx.packageDeparture.updateMany({ where: { ...date, spotsLeft: { gte: travelers } }, data: { spotsLeft: { decrement: travelers } } });
-    if (taken.count === 0) {
-      const departure = await tx.packageDeparture.findUnique({ where: { packageId_startDate: date } });
-      // A date the traveller picked has no limit.
+  /** In one step, so that two people can't both get the last places. Returns whether there were enough. */
+  private async takePlaces(tx: Transaction, { packageId, startDate, travelers }: { packageId: string; startDate: Date; travelers: number }) {
+    const { count } = await tx.packageDeparture.updateMany({
+      where: { packageId, startDate, spotsLeft: { gte: travelers } },
+      data: { spotsLeft: { decrement: travelers } },
+    });
+    return count > 0;
+  }
+
+  /** For a booking that is reopened after it was cancelled. */
+  private async takePlacesAgain(tx: Transaction, { id, packageId, startDate, travelers, isGroupDate }: Booking) {
+    if (!isGroupDate || !packageId) return false;
+    if (!(await this.takePlaces(tx, { packageId, startDate, travelers }))) {
+      const departure = await tx.packageDeparture.findUnique({ where: { packageId_startDate: { packageId, startDate } } });
+      // Staff have removed the departure, so there is nothing to count.
       if (!departure) return false;
       throw new ApiError(
         409,

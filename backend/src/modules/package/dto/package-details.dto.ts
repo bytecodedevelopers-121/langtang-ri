@@ -81,6 +81,8 @@ export const PackageDeparturesDto = z.object({
         startDate: z.iso.date(),
         price: z.number().positive().max(1_000_000).multipleOf(0.01).nullable(),
         spotsLeft: z.number().int().min(0).max(999),
+        /** What `spotsLeft` was before staff changed it, for a departure that was already saved. */
+        savedSpotsLeft: z.number().int().min(0).max(999).optional(),
       }),
     )
     .max(300)

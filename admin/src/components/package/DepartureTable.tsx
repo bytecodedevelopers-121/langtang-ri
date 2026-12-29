@@ -70,7 +70,7 @@ export function DepartureTable({ rows, packageId, durationDays, usualPrice, onEd
                     <span aria-hidden="true" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-gray-200">
                       <span className={cn("block h-full rounded-full transition-[width] duration-300", bar)} style={{ width: `${total > 0 ? (booked / total) * 100 : 0}%` }} />
                     </span>
-                    {waiting > 0 && <p className="mt-1 text-xs font-medium text-amber-700">{waiting} waiting for an answer</p>}
+                    {waiting > 0 && <p className="mt-1 text-xs font-medium text-amber-700">{waiting} of them waiting for an answer</p>}
                   </div>
                 </td>
                 <td className={cell}>
@@ -83,8 +83,8 @@ export function DepartureTable({ rows, packageId, durationDays, usualPrice, onEd
                 <td className="max-md:hidden md:px-4 md:py-3"><Badge label={label} variant={variant} /></td>
                 <td className="md:px-4 md:py-3">
                   <div className="flex items-center justify-end gap-0.5 max-md:border-t max-md:border-gray-100 max-md:pt-2">
-                    {canSeeBookings && booked + waiting > 0 && (
-                      <Link to={`${PATHS.BOOKINGS}?${new URLSearchParams({ packageId, startDate })}`} aria-label={`Bookings for ${name}`} title="See bookings" className={action}>
+                    {canSeeBookings && booked > 0 && (
+                      <Link to={`${PATHS.BOOKINGS}?${new URLSearchParams({ packageId, startDate, date: "group" })}`} aria-label={`Bookings for ${name}`} title="See bookings" className={action}>
                         <CalendarClock className="h-4 w-4" />
                       </Link>
                     )}

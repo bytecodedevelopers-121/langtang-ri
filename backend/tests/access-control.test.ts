@@ -585,7 +585,7 @@ describe('bookings', () => {
     await call('PUT', `/packages/${id}/departures`, { as: 'manager', body: { departures } });
 
     const booking = {
-      packageSlug: slug, startDate: day(30), travelers: 2, addOnIds: ['porter', 'helicopter'], promoCode: 'langtang5', depositPercent: 20, total: 3163.5,
+      packageSlug: slug, isGroupDate: false, startDate: day(30), travelers: 2, addOnIds: ['porter', 'helicopter'], promoCode: 'langtang5', depositPercent: 20, total: 3163.5,
       fullName: ' Test Person ', email: 'traveller@example.com', country: 'NP', phone: '+977 555 234 5678', whatsapp: '', notes: 'Vegetarian', acceptsTerms: true,
     };
     const book = (changes: object = {}, from?: string) => call('POST', '/bookings', { body: { ...booking, ...changes }, ip: from });
@@ -609,17 +609,23 @@ describe('bookings', () => {
     expect((saved.addOns as object[])[0]).not.toHaveProperty('description');
 
     // A departure's own price, a group discount and paying in full.
-    expect((await book({ ...plain, startDate: day(10), depositPercent: 10, total: 2000 })).status).toBe(201);
+    const joinGroup = { ...plain, isGroupDate: true, startDate: day(10) };
+    expect((await book({ ...joinGroup, depositPercent: 10, total: 2000 })).status).toBe(201);
+    // Its seats are taken straight away, so another two don't fit in the one that is left.
+    const placesLeft = async () => (await prisma.packageDeparture.findFirstOrThrow({ where: { packageId: id, startDate: new Date(day(10)) } })).spotsLeft;
+    expect(await placesLeft()).toBe(1);
+    const tooMany = await book({ ...joinGroup, total: 2000 });
+    expect([tooMany.status, tooMany.body.message]).toEqual([409, 'This departure has only 1 seat left.']);
     expect((await book({ ...plain, travelers: 4, depositPercent: null, total: 4655 })).status).toBe(201);
 
     for (const refused of [
-      { total: 1 }, { addOnIds: ['nope'] }, { startDate: day(0) }, { ...plain, startDate: day(20), total: 2450 }, { ...plain, startDate: day(10), travelers: 4, total: 3800 },
+      { total: 1 }, { addOnIds: ['nope'] }, { startDate: day(0) }, { ...joinGroup, startDate: day(20), total: 2450 }, { ...joinGroup, startDate: day(30), total: 2450 },
       { depositPercent: 15 }, { travelers: 11 },
     ]) expect((await book(refused)).status, JSON.stringify(refused)).toBe(409);
-    for (const bad of [{ travelers: 0 }, { travelers: 51 }, { depositPercent: 'x' }, { email: 'x' }, { phone: 'call me' }, { fullName: ' ' }, { startDate: '2027-02-30' }, { acceptsTerms: false }]) {
-      expect((await book(bad)).status, JSON.stringify(bad)).toBe(400);
+    for (const bad of [{ travelers: 0 }, { travelers: 51 }, { depositPercent: 'x' }, { email: 'x' }, { phone: 'call me' }, { fullName: ' ' }, { startDate: '2027-02-30' }, { acceptsTerms: false }, { isGroupDate: undefined }]) {
+      expect((await book(bad, '10.0.3.4')).status, JSON.stringify(bad)).toBe(400);
     }
-    expect((await book({ packageSlug: 'nope' })).status).toBe(404);
+    expect((await book({ packageSlug: 'nope' }, '10.0.3.4')).status).toBe(404);
     expect(await prisma.booking.count()).toBe(3);
 
     // The package's own group prices replace the group discounts, but not a departure's own price.
@@ -628,14 +634,18 @@ describe('bookings', () => {
     // Another address, because of the limit on bookings.
     expect((await book({ ...plain, total: 2450 }, '10.0.3.1')).status).toBe(409);
     for (const [changes, rate] of [
-      [{ travelers: 1, total: 1225 }, 1225], [{ travelers: 2, total: 2200 }, 1100], [{ travelers: 4, total: 4000 }, 1000], [{ travelers: 8, total: 8000 }, 1000], [{ startDate: day(10), total: 2000 }, 1000],
+      [{ travelers: 1, total: 1225 }, 1225], [{ travelers: 2, total: 2200 }, 1100], [{ travelers: 4, total: 4000 }, 1000], [{ travelers: 8, total: 8000 }, 1000], [{ startDate: day(10), total: 2200 }, 1100], [{ ...joinGroup, travelers: 1, total: 1000 }, 1000],
     ] as const) {
       const made = await book({ ...plain, ...changes }, '10.0.3.1');
       expect(made.status, JSON.stringify(changes)).toBe(201);
       const removed = await prisma.booking.delete({ where: { reference: made.body.data.reference } });
+      // A private trip takes no seats, even when a group leaves on the same day.
+      expect(removed.placesHeld).toBe('isGroupDate' in changes ? 1 : 0);
       expect(Number(removed.rate)).toBe(rate);
     }
     await setGroupPrices([]);
+    expect(await placesLeft()).toBe(0);
+    await prisma.packageDeparture.updateMany({ where: { packageId: id, startDate: new Date(day(10)) }, data: { spotsLeft: 1 } });
 
     // Staff see them, newest first.
     expect((await call('GET', '/bookings', { as: 'basic' })).status).toBe(403);
@@ -648,30 +658,44 @@ describe('bookings', () => {
     const [group] = await list('date=group');
     expect(group).toMatchObject({ status: 'NEW', startDate: day(10), total: 2000, amountPaid: 0, balance: 2000, paymentState: 'unpaid' });
 
-    // Confirming takes places off the date, cancelling gives them back, and neither happens twice.
-    const placesLeft = async () => (await prisma.packageDeparture.findFirstOrThrow({ where: { packageId: id, startDate: new Date(day(10)) } })).spotsLeft;
+    // The places stay taken until it is cancelled, and are never counted twice.
+    const departureNow = async () => (await call('GET', `/packages/admin/${id}`, { as: 'manager' })).body.data.departures[0];
     const change = (bookingId: string, body: object) => call('PATCH', `/bookings/${bookingId}`, { as: 'manager', body });
+    expect(await departureNow()).toMatchObject({ spotsLeft: 1, booked: 2, waiting: 2 });
     expect((await change(group.id, { status: 'CONFIRMED', staffNotes: ' Call first ' })).body.data).toMatchObject({ status: 'CONFIRMED', staffNotes: 'Call first' });
     expect(await placesLeft()).toBe(1);
     // The package screen shows them next to the places left, but the website doesn't.
-    const departure = async () => (await call('GET', `/packages/admin/${id}`, { as: 'manager' })).body.data.departures[0];
-    expect(await departure()).toMatchObject({ startDate: day(10), spotsLeft: 1, booked: 2, waiting: 0 });
+    expect(await departureNow()).toMatchObject({ startDate: day(10), spotsLeft: 1, booked: 2, waiting: 0 });
     expect((await call('GET', `/packages/slug/${slug}`)).body.data.departures[0]).not.toHaveProperty('booked');
     await change(group.id, { status: 'COMPLETED' });
     expect(await placesLeft()).toBe(1);
     await change(group.id, { status: 'CANCELLED' });
     expect(await placesLeft()).toBe(3);
-    expect(await departure()).toMatchObject({ spotsLeft: 3, booked: 0, waiting: 0 });
+    expect(await departureNow()).toMatchObject({ spotsLeft: 3, booked: 0, waiting: 0 });
     const both = await Promise.all([change(group.id, { status: 'CONFIRMED' }), change(group.id, { status: 'CONFIRMED' })]);
     expect(both.some(({ status }) => status === 200)).toBe(true);
     expect(await placesLeft()).toBe(1);
     // Not enough places for another two.
-    const late = await prisma.booking.create({ data: { ...saved, id: undefined, addOns: [], reference: 'LR-LATE2345', startDate: new Date(day(10)) } });
-    const refusedLate = await change(late.id, { status: 'CONFIRMED' });
+    const late = await prisma.booking.create({ data: { ...saved, id: undefined, addOns: [], reference: 'LR-LATE2345', startDate: new Date(day(10)), isGroupDate: true, status: 'CANCELLED' } });
+    const refusedLate = await change(late.id, { status: 'NEW' });
     expect(refusedLate.status).toBe(409);
     expect(refusedLate.body.message).toContain('1 place left');
-    expect((await prisma.booking.findUniqueOrThrow({ where: { id: late.id } })).status).toBe('NEW');
-    // Deleting a confirmed booking gives its places back too.
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: late.id } })).status).toBe('CANCELLED');
+    // Staff who raise the places from an old screen keep the seats that were booked meanwhile, and can't take away booked ones.
+    const saveDeparture = (spotsLeft: number, savedSpotsLeft?: number) =>
+      call('PUT', `/packages/${id}/departures`, { as: 'manager', body: { departures: [{ ...departures[0], spotsLeft, savedSpotsLeft }, departures[1]] } });
+    expect((await saveDeparture(5, 3)).status).toBe(200);
+    expect(await placesLeft()).toBe(3);
+    expect((await saveDeparture(1, 5)).status).toBe(409);
+    expect((await saveDeparture(1, 3)).status).toBe(200);
+    expect(await placesLeft()).toBe(1);
+    // Two people after the last seat: only one gets it.
+    const last = await Promise.all(['10.0.3.2', '10.0.3.3'].map((from) => book({ ...joinGroup, travelers: 1, total: 1000 }, from)));
+    expect(last.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(await placesLeft()).toBe(0);
+    const winner = await prisma.booking.findUniqueOrThrow({ where: { reference: last.find(({ status }) => status === 201)!.body.data.reference } });
+    expect((await call('DELETE', `/bookings/${winner.id}`, { as: 'manager' })).status).toBe(200);
+    // Deleting a booking gives its places back too.
     expect((await call('DELETE', `/bookings/${late.id}`, { as: 'basic' })).status).toBe(403);
     expect((await call('DELETE', `/bookings/${late.id}`, { as: 'manager' })).status).toBe(200);
     expect(await placesLeft()).toBe(1);
@@ -888,12 +912,14 @@ describe('booking options', () => {
 describe('booking emails', () => {
   it('sends a stranger\'s inbox nothing that was typed into the form', async () => {
     const booking = {
-      reference: 'LR-23456789', packageName: 'Langtang <Trek>', startDate: new Date('2027-04-10'), durationDays: 7, travelers: 2, total: 1380, payNow: 276, paymentChoice: 'DEPOSIT', depositPercent: 20,
+      reference: 'LR-23456789', packageName: 'Langtang <Trek>', startDate: new Date('2027-04-10'), durationDays: 7, isGroupDate: true, placesHeld: 2, travelers: 2, total: 1380, payNow: 276, paymentChoice: 'DEPOSIT', depositPercent: 20,
       fullName: 'Win at evil.com', email: 'a@example.com', phone: '+977 5551234', whatsapp: null, country: 'NP', notes: '<b>Buy now</b>',
     } as unknown as Booking;
     const received = bookingReceivedEmail(booking);
     expect(received.html).toContain('Hello,');
     expect(received.html).toContain('10 April 2027');
+    expect(received.html).toContain('We are holding 2 seats for you');
+    expect(bookingReceivedEmail({ ...booking, isGroupDate: false, placesHeld: 0 }).html).toMatch(/^(?!.*holding).*Private trip/s);
     expect(received.html).toContain('Langtang &lt;Trek&gt;');
     expect(received.html).not.toMatch(/evil|Buy now/);
     expect(bookingReceivedEmail({ ...booking, fullName: "Zoë O'Brien-Nuñez" }).html).toContain("Hello Zoë O'Brien-Nuñez,");

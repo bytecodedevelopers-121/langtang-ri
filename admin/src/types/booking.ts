@@ -11,6 +11,8 @@ export const BOOKING_STATUSES: Record<BookingStatus, { label: string; variant: B
   CANCELLED: { label: "Cancelled", variant: "red" },
 };
 
+export const tripKind = ({ isGroupDate }: { isGroupDate: boolean }) => (isGroupDate ? "Group departure" : "Private trip");
+
 export const PAYMENT_STATES: Record<PaymentState, { label: string; variant: BadgeVariant }> = {
   unpaid: { label: "Unpaid", variant: "gray" },
   partial: { label: "Part paid", variant: "yellow" },
@@ -32,7 +34,7 @@ export interface Booking {
   durationDays: number;
   /** YYYY-MM-DD */
   startDate: string;
-  /** One of the package's own dates, not one the traveller picked. */
+  /** On one of the package's group departures. Otherwise a private trip. */
   isGroupDate: boolean;
   travelers: number;
   total: number;
@@ -51,7 +53,7 @@ export interface Booking {
   whatsapp: string | null;
   notes: string | null;
   status: BookingStatus;
-  /** How many places it takes off the date at the moment. */
+  /** How many places it takes off the departure at the moment. */
   placesHeld: number;
   staffNotes: string | null;
   createdAt: string;
@@ -64,7 +66,7 @@ export interface UpcomingDeparture {
   packageName: string;
   /** YYYY-MM-DD */
   startDate: string;
-  /** Null for a date the traveller picked, which has no limit. */
+  /** Null for private trips, which have no limit. */
   spotsLeft: number | null;
   /** Travellers on confirmed bookings. */
   confirmed: number;

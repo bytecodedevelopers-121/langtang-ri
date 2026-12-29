@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { ApiError } from '../../common/exceptions/api-error';
 
 // `id` last so packages sharing a sort order never swap between pages.
 const ORDER: Prisma.PackageOrderByWithRelationInput[] = [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }];
@@ -30,11 +31,11 @@ export class PackageRepository {
     return this.prisma.package.findUnique({ where: { id }, include: { ...LINKED, departures: BY_DATE } });
   }
 
-  /** Travellers on this package's bookings, for each start date: with a place held for them, and still waiting for an answer. */
+  /** Travellers on this package's group departures, for each start date: with a place held for them, and how many of those still wait for an answer. */
   async countTravelers(packageId: string) {
     const groups = await this.prisma.booking.groupBy({
       by: ['startDate', 'status'],
-      where: { packageId, status: { not: 'CANCELLED' } },
+      where: { packageId, isGroupDate: true, status: { not: 'CANCELLED' } },
       _sum: { travelers: true, placesHeld: true },
     });
     return groups.map(({ startDate, status, _sum }) => ({ startDate, booked: _sum.placesHeld ?? 0, waiting: status === 'NEW' ? (_sum.travelers ?? 0) : 0 }));
@@ -68,16 +69,28 @@ export class PackageRepository {
     await tx.package.update({ where: { id }, data: { details: { ...empty, ...(details as Prisma.InputJsonObject | null), ...patch } } });
   }
 
-  /** Makes the saved departures match the list. A start date identifies a departure. `details` is saved with them, or not at all. */
+  /**
+   * Makes the saved departures match the list. A start date identifies a departure. `details` is saved with them, or not at all.
+   * With `savedSpotsLeft`, the number staff started from, only their change is applied: places booked meanwhile stay taken.
+   */
   replaceDepartures(
     packageId: string,
-    departures: { startDate: Date; price: number | null; spotsLeft: number }[],
+    departures: { startDate: Date; price: number | null; spotsLeft: number; savedSpotsLeft?: number }[],
     details?: { patch: Prisma.InputJsonObject; empty: Prisma.InputJsonObject },
   ) {
     return this.prisma.$transaction(async (tx) => {
       if (details) await this.mergeDetailsIn(tx, packageId, details.patch, details.empty);
       await tx.packageDeparture.deleteMany({ where: { packageId, startDate: { notIn: departures.map(({ startDate }) => startDate) } } });
-      for (const { startDate, ...values } of departures) {
+      for (const { startDate, savedSpotsLeft, ...values } of departures) {
+        if (savedSpotsLeft !== undefined) {
+          const change = values.spotsLeft - savedSpotsLeft;
+          const where = { packageId, startDate };
+          const { count } = await tx.packageDeparture.updateMany({ where: { ...where, spotsLeft: { gte: -change } }, data: { price: values.price, spotsLeft: { increment: change } } });
+          if (count > 0) continue;
+          if (await tx.packageDeparture.count({ where })) {
+            throw new ApiError(409, `Some places on ${startDate.toISOString().slice(0, 10)} have just been booked, so there are too few left to take away. Refresh to see the latest.`);
+          }
+        }
         await tx.packageDeparture.upsert({
           where: { packageId_startDate: { packageId, startDate } },
           create: { packageId, startDate, ...values },

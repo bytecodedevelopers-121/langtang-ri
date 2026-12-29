@@ -16,24 +16,24 @@ import { getErrorMessage } from "@/lib/apiError";
 import { countryName } from "@/lib/countryName";
 import { formatDate, formatDay } from "@/lib/formatDate";
 import { formatMoney } from "@/lib/money";
-import { BOOKING_STATUSES, PAYMENT_STATES, type Booking } from "@/types/booking";
+import { BOOKING_STATUSES, PAYMENT_STATES, tripKind, type Booking } from "@/types/booking";
 
 const toOptions = (labels: Record<string, { label: string }>) => Object.entries(labels).map(([value, { label }]) => ({ value, label }));
 
 const FILTERS: ListFilter[] = [
   { name: "status", label: "Status", all: "Any status", options: toOptions(BOOKING_STATUSES) },
   { name: "payment", label: "Payment", all: "Any payment", options: toOptions(PAYMENT_STATES) },
-  { name: "date", label: "Kind of date", all: "Any kind of date", options: [{ value: "group", label: "Group dates" }, { value: "own", label: "Their own dates" }] },
+  { name: "date", label: "Kind of trip", all: "Any kind of trip", options: [{ value: "group", label: "Group departures" }, { value: "own", label: "Private trips" }] },
 ];
 
 const COLUMNS: DataTableColumn<Booking>[] = [
   {
     key: "trip",
     header: "Trip",
-    render: ({ packageName, travelers }) => (
+    render: ({ packageName, travelers, isGroupDate }) => (
       <div>
         <p className="text-gray-900">{packageName}</p>
-        <p className="text-xs text-gray-500">{travelers} {travelers === 1 ? "traveller" : "travellers"}</p>
+        <p className="text-xs text-gray-500">{travelers} {travelers === 1 ? "traveller" : "travellers"} · {tripKind({ isGroupDate })}</p>
       </div>
     ),
   },
@@ -88,7 +88,7 @@ export default function BookingsPage() {
         {(packageId || startDate) && (
           <FilterChip
             label={`Only ${[tripName || (packageId && "one package"), startDate && `starting ${formatDay(startDate)}`].filter(Boolean).join(", ")}`}
-            onClear={() => list.set({ packageId: "", startDate: "" })}
+            onClear={() => list.set({ packageId: "", startDate: "", date: "" })}
           />
         )}
         <DataTable

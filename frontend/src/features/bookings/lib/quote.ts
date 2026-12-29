@@ -40,15 +40,29 @@ export function groupRate(price: number, travelers: number, { groupDiscounts }: 
   return toCents(price - percentOf(price, percent));
 }
 
+export interface GroupRate {
+  /** e.g. "2–3 travelers" */
+  size: string;
+  from: number;
+  to: number;
+  rate: number;
+}
+
 /** The price per person for each size of group that can book. Empty when all pay the same. */
-export function groupRates(price: number, options: BookingOptions, groupPrices: GroupPrice[]): { size: string; rate: number }[] {
+export function groupRates(price: number, options: BookingOptions, groupPrices: GroupPrice[]): GroupRate[] {
   const steps = groupPrices.length > 0 ? groupPrices.map(({ minPeople }) => minPeople) : options.groupDiscounts.map(({ minTravelers }) => minTravelers);
   if (steps.length === 0) return [];
   const sizes = [...new Set([1, ...steps])].filter((size) => size <= options.maxTravelers);
   return sizes.map((from, index) => {
     const to = (sizes[index + 1] ?? options.maxTravelers + 1) - 1;
-    return { size: `${from === to ? from : `${from}–${to}`} ${to === 1 ? "traveler" : "travelers"}`, rate: groupRate(price, from, options, groupPrices) };
+    return { size: `${from === to ? from : `${from}–${to}`} ${to === 1 ? "traveler" : "travelers"}`, from, to, rate: groupRate(price, from, options, groupPrices) };
   });
+}
+
+/** The lowest price per person anyone can book at, for "Starts from". */
+export function lowestRate(packagePrice: number, departures: PackageDeparture[], groupPrices: GroupPrice[], options: BookingOptions): number {
+  const open = departures.filter(({ spotsLeft }) => spotsLeft > 0).map(({ price }) => price);
+  return Math.min(packagePrice, ...open, ...groupRates(packagePrice, options, groupPrices).map(({ rate }) => rate));
 }
 
 /** Every figure in the booking summary: the same sums as backend/src/modules/booking/booking-quote.ts, which has the last word. Deposits and card fees are whole dollars. */

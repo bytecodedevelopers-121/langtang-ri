@@ -26,7 +26,7 @@ interface UpcomingDeparture {
   packageId: string | null;
   packageName: string;
   startDate: string;
-  /** Null for a date the traveller picked, which has no limit. */
+  /** Null for private trips, which have no limit. */
   spotsLeft: number | null;
   /** Travellers on confirmed bookings. */
   confirmed: number;
@@ -70,22 +70,23 @@ export class BookingService {
     private bookingOptions: BookingOptionsService,
   ) {}
 
-  /** Saves the booking and emails the traveller and staff. Takes no payment, and no places until staff confirm it. */
+  /** Saves the booking, holds its places on a group departure, and emails the traveller and staff. Takes no payment. */
   async create(dto: CreateBookingDtoType) {
-    const { packageSlug, startDate, travelers, addOnIds, depositPercent, fullName, email, country, phone, whatsapp, notes } = dto;
+    const { packageSlug, isGroupDate, startDate, travelers, addOnIds, depositPercent, fullName, email, country, phone, whatsapp, notes } = dto;
     const options = await this.bookingOptions.current();
     if (!options.isOpen) throw new ApiError(409, 'We are not taking bookings on the website at the moment. Please contact us instead.');
     if (travelers > options.maxTravelers) throw new ApiError(409, `For more than ${options.maxTravelers} travelers, please contact us.`);
     if (startDate <= new Date().toISOString().slice(0, 10)) throw new ApiError(409, 'Please choose a start date after today.');
 
     const trip = await this.packages.findBySlugPublic(packageSlug);
-    const departure = trip.departures.find((item) => item.startDate === startDate);
+    const departure = isGroupDate ? trip.departures.find((item) => item.startDate === startDate) : undefined;
+    if (isGroupDate && !departure) throw new ApiError(409, 'This departure is no longer available. Please choose another date.');
     if (departure && departure.spotsLeft < travelers) {
       throw new ApiError(
         409,
         departure.spotsLeft === 0
           ? 'This departure is sold out. Please choose another date.'
-          : `This departure has only ${departure.spotsLeft} ${departure.spotsLeft === 1 ? 'place' : 'places'} left.`,
+          : `This departure has only ${departure.spotsLeft} ${departure.spotsLeft === 1 ? 'seat' : 'seats'} left.`,
       );
     }
 
@@ -116,7 +117,7 @@ export class BookingService {
       packageName: trip.name,
       durationDays: trip.durationDays,
       startDate: new Date(startDate),
-      isGroupDate: Boolean(departure),
+      isGroupDate,
       travelers,
       addOns,
       promoCode: promo?.code ?? null,
@@ -130,6 +131,8 @@ export class BookingService {
       whatsapp,
       notes,
     });
+    if (!booking) throw new ApiError(409, 'Someone has just booked the last seats on this departure. Please choose another date, or fewer travelers.');
+    if (isGroupDate) refreshPlacesLeft();
     // Not waited for: a mail problem must never lose a booking. sendMail logs its own failures.
     void sendMail({ to: booking.email, ...bookingReceivedEmail(booking) });
     if (mailConfig.enquiryAdminEmails) void sendMail({ to: mailConfig.enquiryAdminEmails, ...bookingAlertEmail(booking) });
@@ -153,7 +156,7 @@ export class BookingService {
     return PaginationDto.create({ items: items.map(toView), page, perPage, total });
   }
 
-  /** The next trips to leave: every date with travellers on it, and the packages' own dates that nobody has booked yet. */
+  /** The next trips to leave: the packages' group departures, and private trips that someone has booked. */
   async findUpcomingDepartures() {
     const today = new Date(toDateText(new Date()));
     const [dates, groups] = await Promise.all([this.repository.findUpcomingDates(today), this.repository.countUpcomingTravelers(today)]);
@@ -163,9 +166,9 @@ export class BookingService {
       const day = toDateText(startDate);
       departures.set(`${packageId} ${day}`, { packageId, packageName: trip.name, startDate: day, spotsLeft, confirmed: 0, waiting: 0 });
     }
-    for (const { packageId, packageName, startDate, status, _sum } of groups) {
+    for (const { packageId, packageName, startDate, isGroupDate, status, _sum } of groups) {
       const day = toDateText(startDate);
-      const key = `${packageId ?? packageName} ${day}`;
+      const key = `${packageId ?? packageName} ${day}${isGroupDate ? '' : ' private'}`;
       const departure = departures.get(key) ?? { packageId, packageName, startDate: day, spotsLeft: null, confirmed: 0, waiting: 0 };
       departure[status === 'CONFIRMED' ? 'confirmed' : 'waiting'] += _sum.travelers ?? 0;
       departures.set(key, departure);
@@ -240,7 +243,7 @@ export class BookingService {
       company: { name: mailConfig.fromName, email: mailConfig.fromEmail },
       reference: booking.reference,
       customer: { name: booking.fullName, email: booking.email, phone: booking.phone },
-      trip: { name: booking.packageName, startDate: booking.startDate, durationDays: booking.durationDays, travelers: booking.travelers },
+      trip: { name: booking.packageName, startDate: booking.startDate, durationDays: booking.durationDays, travelers: booking.travelers, isGroupDate: booking.isGroupDate },
       charges: chargeLines(booking),
       payments: [...booking.payments].reverse().map((payment) => ({ ...payment, method: METHOD_LABELS[payment.method], amount: payment.amount.toNumber() })),
       total: booking.total.toNumber(),

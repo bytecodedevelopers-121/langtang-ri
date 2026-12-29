@@ -3,6 +3,8 @@ import { sendToApi } from "@/lib/api/send-to-api";
 /** Mirrors backend/src/modules/booking/dto/create-booking.dto.ts. */
 export interface NewBooking {
   packageSlug: string;
+  /** Joining a group departure, which takes seats on it. Otherwise a private trip. */
+  isGroupDate: boolean;
   startDate: string;
   travelers: number;
   addOnIds: string[];

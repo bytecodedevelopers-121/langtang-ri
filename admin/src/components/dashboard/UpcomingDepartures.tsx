@@ -4,11 +4,11 @@ import { useUpcomingDepartures } from "@/hooks/queries/useBookings";
 import { formatDay } from "@/lib/formatDate";
 import type { UpcomingDeparture } from "@/types/booking";
 
-const bookingsOf = ({ packageId, packageName, startDate }: UpcomingDeparture) =>
-  `${PATHS.BOOKINGS}?${new URLSearchParams({ ...(packageId ? { packageId } : { search: packageName }), startDate })}`;
+const bookingsOf = ({ packageId, packageName, startDate, spotsLeft }: UpcomingDeparture) =>
+  `${PATHS.BOOKINGS}?${new URLSearchParams({ ...(packageId ? { packageId } : { search: packageName }), startDate, ...(spotsLeft !== null && { date: "group" }) })}`;
 
 const placesLeft = ({ spotsLeft }: UpcomingDeparture) => {
-  if (spotsLeft === null) return "Traveller's own date";
+  if (spotsLeft === null) return "Private trip";
   if (spotsLeft === 0) return "Full";
   return `${spotsLeft} ${spotsLeft === 1 ? "place" : "places"} left`;
 };
@@ -25,7 +25,7 @@ export function UpcomingDepartures() {
     >
       {(departure) => (
         <DashboardRow
-          key={`${departure.packageId ?? departure.packageName} ${departure.startDate}`}
+          key={`${departure.packageId ?? departure.packageName} ${departure.startDate} ${departure.spotsLeft === null}`}
           to={bookingsOf(departure)}
           title={departure.packageName}
           detail={`${formatDay(departure.startDate)} · ${placesLeft(departure)}`}

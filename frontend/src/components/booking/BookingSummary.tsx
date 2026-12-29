@@ -13,6 +13,7 @@ interface BookingSummaryProps {
   groupPrices: GroupPrice[];
   /** e.g. "11 Days · Max Alt. 3,860m · Moderate" */
   facts: string;
+  isPrivate: boolean;
   date: string;
   travelers: number;
   payment: PaymentChoice;
@@ -20,8 +21,9 @@ interface BookingSummaryProps {
   totals: ReturnType<typeof quote>;
 }
 
-export function BookingSummary({ item, price, groupPrices, facts, date, travelers, payment, options, totals }: BookingSummaryProps) {
+export function BookingSummary({ item, price, groupPrices, facts, isPrivate, date, travelers, payment, options, totals }: BookingSummaryProps) {
   const rows: [string, string][] = [
+    ["Kind of Trip", isPrivate ? "Private trip" : "Group departure"],
     ["Trip Start Date", date ? formatDate(date) : "Not chosen yet"],
     ["Travelers & Rate", `${travelers} × ${formatUsd(totals.rate)}`],
     ["Package Subtotal", formatUsd(totals.packageSubtotal)],

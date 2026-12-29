@@ -93,9 +93,11 @@ export interface PackageDeparture {
   /** Null means the package's own price. */
   price: number | null;
   spotsLeft: number;
+  /** What `spotsLeft` was before it was changed here, so that places booked meanwhile stay taken. Only for a saved departure. */
+  savedSpotsLeft?: number;
 }
 
-/** With the travellers on its bookings: those with a place, and those waiting for an answer. */
+/** With the travellers on its bookings: those with a place, and how many of those still wait for an answer. */
 export interface SavedDeparture extends PackageDeparture {
   id: string;
   booked: number;

@@ -79,8 +79,8 @@ tick "Take bookings on the website". While it is closed, the live site's Book No
 out every price again when a booking arrives and refuses one that differs from what the traveller saw, so keep the sums in
 `booking-quote.ts` (API) and `quote.ts` (website) the same. The website never receives the promo codes, only whether a typed one is valid.
 
-Bookings are handled in the admin under Bookings. Confirming one takes its places off the date, and cancelling or deleting it
-gives them back. Staff record payments by hand and can make a PDF invoice. The traveller gets an email when the booking
+Bookings are handled in the admin under Bookings. A booking on a group departure takes its places as soon as it is made, and cancelling or deleting it
+gives them back. Private trips take none. Staff record payments by hand and can make a PDF invoice. The traveller gets an email when the booking
 arrives, and so do the addresses in `ENQUIRY_ADMIN_EMAILS`; both need the `SMTP_*` settings in `backend/.env`.
 Roles need the booking, booking options and payment permissions, which `npm run db:seed` adds.
 
