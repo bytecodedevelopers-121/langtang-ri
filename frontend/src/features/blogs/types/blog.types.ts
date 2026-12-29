@@ -1,3 +1,5 @@
+import type { ArticleBody } from "@/lib/content/article-html";
+
 /** What a card in the list needs. */
 export interface BlogPost {
   slug: string;
@@ -12,10 +14,7 @@ export interface BlogPost {
 }
 
 /** A post with everything its own page shows. */
-export interface BlogArticle extends BlogPost {
-  /** Cleaned HTML. Every main heading has the `id` listed in `headings`. */
-  html: string;
-  headings: { id: string; text: string }[];
+export interface BlogArticle extends BlogPost, ArticleBody {
   authors: string[];
   banner: string | null;
   updatedAt: string;

@@ -85,16 +85,17 @@ export function CategoryFormDrawer({
     .map((c) => ({ value: c.id, label: c.title }));
 
   const submit = (values: FormValues) => {
+    // Empty texts are sent too: left out, the old text would stay.
     onSubmit({
       title: values.title,
       slug: values.slug || undefined,
-      description: isRichTextEmpty(values.description) ? undefined : values.description,
+      description: isRichTextEmpty(values.description) ? "" : values.description,
       typeId: values.typeId,
-      parentId: values.parentId || undefined,
+      parentId: values.parentId || null,
       isActive: values.isActive,
-      metaTitle: values.metaTitle || undefined,
-      metaKeywords: values.metaKeywords || undefined,
-      metaDescription: values.metaDescription || undefined,
+      metaTitle: values.metaTitle,
+      metaKeywords: values.metaKeywords,
+      metaDescription: values.metaDescription,
     });
   };
 

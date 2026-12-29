@@ -2,7 +2,7 @@ import { Minus, Plus } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { formatUsd } from "@/lib/format";
 import { BookingStep } from "./BookingStep";
-import { Field, TextInput } from "./fields";
+import { Field, TextInput } from "@/components/forms/fields";
 
 interface TripStepProps {
   rate: number;

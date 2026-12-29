@@ -28,6 +28,15 @@
   --animate-map-beacon: map-beacon 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite backwards;
   --animate-map-sweep: map-sweep 8s ease-in-out infinite backwards;
 
+  /* The clouds in the closing banner of the home page. */
+  --animate-cloud-drift: cloud-drift 110s linear infinite;
+
+  @keyframes cloud-drift {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
   @keyframes map-draw {
     from {
       stroke-dasharray: 1;

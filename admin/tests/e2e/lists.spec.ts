@@ -4,7 +4,7 @@ import { api, listOf, mockApi } from "./mock-api";
 const names = Array.from({ length: 45 }, (_, index) => `Trek ${index + 1}`);
 const item = (name: string, index: number) => ({
   id: `p${index + 1}`, slug: `trek-${index + 1}`, name, imageUrl: null, price: 690, durationDays: 7, seasons: ["APR_MAY"], isFeatured: false, sortOrder: index, isActive: index !== 1,
-  destinationId: "d1", destination: { slug: "nepal", name: "Nepal" }, activityId: "a1", activity: { slug: "trekking", name: "Trekking" }, details: null, route: null, departures: [],
+  destinationId: "d1", destination: { slug: "nepal", name: "Nepal" }, activityId: "a1", activity: { slug: "trekking", name: "Trekking" }, details: null, route: null, departures: [], groupPrices: [], tripMaps: [],
 });
 
 /** 45 packages that can be searched, paged, switched, deleted and put in order. */
@@ -108,7 +108,7 @@ test("deleting the only item on the last page goes back a page", async ({ page }
 
 test("warns before losing changes, in any tab of a package, but not after saving", async ({ page }) => {
   await mockPackages(page);
-  await page.goto("/packages/p1?tab=details");
+  await page.goto("/packages/p1?tab=overview");
   await page.locator("#headline").fill("Changed");
   await page.getByRole("button", { name: "Basics" }).click();
   await expect(page.getByText("You have unsaved changes")).toBeHidden();
@@ -119,9 +119,9 @@ test("warns before losing changes, in any tab of a package, but not after saving
   await expect.poll(() => asked).toBe(1);
   await expect(page).toHaveURL(/\/packages\/p1/);
 
-  await page.getByRole("button", { name: "Trip details" }).click();
+  await page.getByRole("button", { name: "Overview (not saved yet)" }).click();
   await expect(page.locator("#headline")).toHaveValue("Changed");
-  await page.getByRole("button", { name: "Save Trip Details" }).click();
+  await page.getByRole("button", { name: "Save Overview" }).click();
   await expect(page.getByText("You have unsaved changes")).toHaveCount(0);
   await page.getByRole("link", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/packages$/);

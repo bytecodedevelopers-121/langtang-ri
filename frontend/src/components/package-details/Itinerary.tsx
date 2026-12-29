@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useRef } from "react";
+import { RichText } from "@/components/ui/RichText";
 import type { ItineraryDay } from "@/features/packages/types/package-details.types";
 
 export function Itinerary({ intro, days }: { intro: string; days: ItineraryDay[] }) {
@@ -19,7 +20,7 @@ export function Itinerary({ intro, days }: { intro: string; days: ItineraryDay[]
           <button type="button" onClick={() => setAll(false)} className="h-[42px] rounded-full border border-[#e4d9d5] px-3 text-muted hover:border-brand">Collapse All</button>
         </div>
       </div>
-      {intro && <p className="mt-6 leading-[26px] tracking-[0.025em]">{intro}</p>}
+      <RichText html={intro} className="mt-6 leading-[26px] tracking-[0.025em]" />
       <ol ref={list} className="mt-8 divide-y divide-[#e4d9d5] rounded-xl border border-[#e4d9d5]">
         {days.map((day, index) => (
           <li key={`${index}-${day.title}`}>
@@ -30,7 +31,7 @@ export function Itinerary({ intro, days }: { intro: string; days: ItineraryDay[]
                 <ChevronDown aria-hidden="true" className="size-4 shrink-0 self-center transition-transform group-open:rotate-180" />
               </summary>
               <div className="-mt-2 px-4 pb-6 sm:pr-6 sm:pl-[88px]">
-                <p className="leading-[26px]">{day.description}</p>
+                <RichText html={day.description} className="leading-[26px]" />
                 {day.facts.length > 0 && <p className="mt-2 text-sm text-[#b45309]">{day.facts.join(" · ")}</p>}
               </div>
             </details>

@@ -19,6 +19,7 @@ cp .env.example .env            # then fill in the JWT secrets and SEED_ADMIN_PA
 npm install
 npx prisma migrate deploy
 npm run db:seed                 # creates the first super admin, menus, destinations and activities
+npm run db:seed:packages        # optional: five complete sample packages, for development
 npm run dev                     # http://localhost:5000
 
 cd ../admin
@@ -43,14 +44,15 @@ npm run dev                     # http://localhost:3000
 | Folder | What goes in it |
 |---|---|
 | `app/` | Pages, layout, sitemap, cache refresh route |
-| `components/home/`, `components/about/`, `components/company-documents/`, `components/team/`, `components/testimonials/`, `components/destinations/`, `components/packages/`, `components/package-details/`, `components/booking/`, `components/blog/` | One file per section of that page |
+| `components/home/`, `components/about/`, `components/company-documents/`, `components/team/`, `components/testimonials/`, `components/destinations/`, `components/packages/`, `components/package-details/`, `components/booking/`, `components/blog/`, `components/contact/`, `components/custom-trip/`, `components/upload-images/`, `components/content-page/`, `components/permits/`, `components/vehicles/` | One file per section of that page |
 | `components/sections/` | Sections shared by several pages, such as the page banner |
+| `components/forms/` | Fields, phone number, submit button and the "sent" message, shared by all forms |
 | `components/layout/`, `components/ui/` | Header and footer; shared building blocks |
 | `features/<name>/` | Data for one subject: `api/` loads it, `types/` describes it, `data/` holds fixed or sample content |
 | `config/` | Site name, addresses (`routes.ts`), default menu |
 | `lib/`, `hooks/` | API client, environment, formatting; carousel logic |
 
-Albums and the company timeline use sample data until the backend has those modules.
+The company timeline uses sample data until the backend has that module. Albums do until the first one is published.
 Packages and departures use sample data until the first real one is added in the admin.
 The home page's map does the same until a package is given a "Place on the map" in the admin.
 Its 14 regions are drawn, not editable: to change them, update `map-regions.ts` in `frontend`, `admin` and `backend`
@@ -67,15 +69,59 @@ Packages each belong to one destination and one activity, so add those first. Hi
 packages too, and neither can be deleted while packages use it. Packages ticked "Feature" show on the home page and in
 the footer; until any are ticked, the first twelve show.
 
-A package's trip details, route map and dates have their own tabs in the admin once it is created. Parts left empty don't
-show on its page. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
-the `bookings` table and takes no payment online. Its add-ons, discounts and deposit are in `sample-booking-options.ts` (website)
-and `booking-options.ts` (API): change both together, or bookings are refused. The page stays off the live site until those are real.
+New packages start hidden, and a checklist shows what is missing before you switch them on. A package's overview, itinerary, what's included, route map, trip maps, group price, departures and useful information have their own tabs in the admin once it is created. Parts left empty don't
+show on its page. **Duplicate** starts a new package from an existing one, with everything but its departures. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
+the `bookings` table and takes no payment online. 
+
+Its deposits, add-ons, group discounts, promo codes, card fee and largest group are set in the admin under Booking Options, and
+changes show on the website as soon as they are saved. Booking starts closed, with the design's example prices: check them, then
+tick "Take bookings on the website". While it is closed, the live site's Book Now buttons lead to the contact page. The API works
+out every price again when a booking arrives and refuses one that differs from what the traveller saw, so keep the sums in
+`booking-quote.ts` (API) and `quote.ts` (website) the same. The website never receives the promo codes, only whether a typed one is valid.
 
 Bookings are handled in the admin under Bookings. Confirming one takes its places off the date, and cancelling or deleting it
 gives them back. Staff record payments by hand and can make a PDF invoice. The traveller gets an email when the booking
 arrives, and so do the addresses in `ENQUIRY_ADMIN_EMAILS`; both need the `SMTP_*` settings in `backend/.env`.
-Roles need the booking and payment permissions, which `npm run db:seed` adds.
+Roles need the booking, booking options and payment permissions, which `npm run db:seed` adds.
+
+The logos under "We are associated with" are in the admin under Pages, Home, Associations. The footer shows the ones marked for it on every page.
+
+The contact and custom trip forms both arrive in the admin under Contact Messages, where they can be filtered by type.
+Travellers send photo albums from `/upload-images`. They wait in the admin under Trek Albums, and show on the home page once published.
+All three forms alert the addresses in `ENQUIRY_ADMIN_EMAILS`. Leave `TURNSTILE_SECRET_KEY` empty for now: the website's
+forms don't send a captcha token yet, so setting it would make the API refuse them.
+
+The terms, privacy policy and travel insurance pages are written in the admin under Pages, with the addresses
+`terms-and-conditions`, `privacy-policy` and `travel-insurance`. Until one is published, development shows a draft and the live site a 404.
+
+### Page editor
+
+The home page, About Us, Managing Director, Permits & Costs and Exclusive Vehicles (their texts, photos, lists such as questions or milestones, the order of their sections, and
+their titles in Google) are edited in the admin under Website > Pages. Changes are saved as a draft and shown in a live preview; visitors see them after Publish. Every
+publish is kept under History. The permissions are `read:website`, `update:website` (drafts) and `publish:website`.
+Each page's first texts are in its `*-content.ts`, with one copy in `frontend` and one in `backend`; `npm test` in `frontend` fails if they differ.
+To add a field: `*-content.ts` (both), `*-schema.ts` in `backend`, `*.types.ts` in `frontend`, and `pageForms.ts` in `admin`.
+To add a page, also list it in `PAGES` (`backend`), `originals` (or `unapproved`) and `previewPaths` (`frontend`), and `navConfig.ts` (`admin`).
+The timeline on About Us starts empty: the live site leaves it out until real milestones are added, and development shows samples.
+
+The preview is the website itself in a frame. Set `ADMIN_URL` in the website's settings to the admin's address before building it. On the
+live site both must use https and share a domain, such as `www.example.com` and `admin.example.com`, or some browsers block the preview.
+
+### How edits reach the website
+
+Each edit in the admin stores a request in the `cache_refreshes` table, and the API sends it to the website's `/api/revalidate`.
+It is tried again until the website confirms, also after a restart, and repeated once 10 seconds later to catch pages that were
+being loaded at that moment. The page editor shows the state, and has a button that refreshes the whole website. This needs the same
+`REVALIDATION_SECRET` in `backend/.env` and the website's settings, and the website's address in `PUBLIC_SITE_URL`. Without it, edits
+take up to 5 minutes. Building the live website needs the API to be running, so that it never goes out with the original texts.
+
+### Texts with formatting
+
+Longer texts use `RichTextField` in the admin (bold, lists, links). Blog posts and pages use `RichTextEditor`, which also has headings, pictures
+and tables. The website cleans both before showing them, with `lib/content/rich-text.ts` and `lib/content/article-html.ts`.
+
+Permits & Costs and Exclusive Vehicles start with text from the design that nobody has confirmed (`checkFirst` in `PAGES`). The live site
+shows a 404 for them until they are published in the admin, which refuses the stock photos of vehicles. Permit fees change often, so check them every season.
 
 The admin dashboard shows new bookings, unread messages and upcoming departures, then visitor numbers once Google Analytics
 is connected. Lists are put in order with "Change order". "View on website" links use `VITE_SITE_URL` in `admin/.env`.
@@ -85,6 +131,7 @@ Main headings (Heading 1 or 2) make up the Blog Content box beside a post. Sampl
 
 The footer's contact details come from these Global Settings keys in the admin: `address`, `email`, `phone`,
 `opening_hours`, and the `https://` links `facebook`, `twitter`, `linkedin`, `whatsapp`, `instagram`, `youtube`, `tiktok`.
+The contact page's map shows `map_place`: coordinates such as `27.7172,85.3240`, or a place name that Google Maps finds.
 Until they are set, development shows the design's details and the live site leaves them out.
 
 ## Changing the brand

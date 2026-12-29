@@ -14,6 +14,7 @@ export const defaultNavigation: NavLink[] = [
     href: routes.about,
     children: [
       { label: "About Us", href: routes.about },
+      { label: "About Managing Director", href: routes.managingDirector },
       { label: "Our Team", href: routes.team },
       { label: "Certificates & Documents", href: routes.companyDocuments },
       { label: "Awards", href: routes.awards },
@@ -46,6 +47,9 @@ export const defaultNavigation: NavLink[] = [
     href: routes.blog,
     children: [
       { label: "Weather Updates", href: "/#weather" },
+      { label: "Permits & Costs", href: routes.permits },
+      { label: "Travel Insurance", href: routes.travelInsurance },
+      { label: "Exclusive Vehicles", href: routes.exclusiveVehicles },
       { label: "Trips & Blogs", href: routes.blog },
       { label: "FAQs", href: "/#faq" },
     ],

@@ -1,0 +1,108 @@
+import 'dotenv/config';
+import fs from 'fs/promises';
+import path from 'path';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { FilesService } from '../src/modules/files/files.service';
+import { MediaRepository } from '../src/modules/media/media.repository';
+import { MediaService } from '../src/modules/media/media.service';
+import { CreatePackageDto, PackageDeparturesDto, PackageDetailsDto, PackageGroupPricesDto, PackageRouteDto } from '../src/modules/package/dto';
+import { slugify } from '../src/lib/slugify';
+import { SAMPLE_PACKAGES, type SamplePackage } from './package-samples';
+
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+const media = new MediaService(new MediaRepository(prisma), new FilesService());
+
+const PHOTOS = path.resolve(__dirname, '../../frontend/public/images');
+const FILE_BASE_URL = `http://localhost:${process.env.PORT || 5000}`;
+const DAY_MS = 86_400_000;
+/** Nobody can join a trip that starts tomorrow. */
+const NOTICE_DAYS = 14;
+
+const uploaded = new Map<string, string>();
+
+/** Puts a photo in the media library, once per run, and returns its address. */
+async function photoUrl(file: string): Promise<string> {
+  const known = uploaded.get(file);
+  if (known) return known;
+  const { fullPath } = await media.uploadAndCreate(await fs.readFile(path.join(PHOTOS, file)), path.basename(file), 'image/webp', undefined, 'packages');
+  const url = `${FILE_BASE_URL}/files/public/${fullPath}`;
+  uploaded.set(file, url);
+  return url;
+}
+
+function nextOccurrence(month: number, day: number): string {
+  const earliest = Date.now() + NOTICE_DAYS * DAY_MS;
+  const year = new Date(earliest).getUTCFullYear();
+  const thisYear = Date.UTC(year, month - 1, day);
+  return new Date(thisYear >= earliest ? thisYear : Date.UTC(year + 1, month - 1, day)).toISOString().slice(0, 10);
+}
+
+async function seedPackage(sample: SamplePackage, sortOrder: number) {
+  const slug = slugify(sample.basics.name);
+  // Never touch an existing package: it may have been edited in the admin.
+  if (await prisma.package.findUnique({ where: { slug } })) return console.log(`⏭️  Already exists: ${sample.basics.name}`);
+
+  const [destination, activity] = await Promise.all([
+    prisma.destination.findUnique({ where: { slug: sample.destination } }),
+    prisma.activity.findUnique({ where: { slug: sample.activity } }),
+  ]);
+  if (!destination || !activity) throw new Error(`"${sample.destination}" or "${sample.activity}" is missing. Run \`npm run db:seed\` first.`);
+
+  const stops = [];
+  for (const { photo, ...stop } of sample.route.stops) {
+    stops.push({ ...stop, stay: { ...stop.stay, photos: photo ? [{ url: await photoUrl(photo.file), caption: photo.caption }] : [] } });
+  }
+
+  // The same checks as the API, so that each package can be saved again in the admin.
+  const { mapLocation, ...basics } = CreatePackageDto.omit({ overview: true }).parse({
+    ...sample.basics,
+    imageUrl: await photoUrl(sample.photo),
+    destinationId: destination.id,
+    activityId: activity.id,
+    isActive: true,
+    sortOrder,
+  });
+  const details = PackageDetailsDto.parse(sample.details);
+  const route = PackageRouteDto.parse({ ...sample.route, stops });
+  const { groupPrices } = PackageGroupPricesDto.parse({
+    groupPrices: sample.groupPrices.map(([minPeople, maxPeople, price]) => ({ minPeople, maxPeople, price, offerPrice: null })),
+  });
+  const { departures } = PackageDeparturesDto.parse({
+    departures: sample.departures.map(([month, day, spotsLeft, price]) => ({ startDate: nextOccurrence(month, day), spotsLeft, price: price ?? null })),
+  });
+  if (details.itinerary.length !== basics.durationDays) throw new Error(`${basics.name}: the itinerary has ${details.itinerary.length} days, not ${basics.durationDays}`);
+
+  await prisma.package.create({
+    data: {
+      ...basics,
+      slug,
+      mapRegion: mapLocation?.region,
+      mapLatitude: mapLocation?.latitude,
+      mapLongitude: mapLocation?.longitude,
+      details,
+      route,
+      groupPrices,
+      departures: { create: departures.map((departure) => ({ ...departure, startDate: new Date(departure.startDate) })) },
+    },
+  });
+  console.log(`✅ ${basics.name}`);
+}
+
+async function main() {
+  // The prices, dates and places left are examples, and must not be offered to real customers.
+  if (process.env.NODE_ENV === 'production') throw new Error('These are sample packages. They are only for development.');
+
+  const { _max } = await prisma.package.aggregate({ _max: { sortOrder: true } });
+  let sortOrder = _max.sortOrder ?? 0;
+  for (const sample of SAMPLE_PACKAGES) await seedPackage(sample, ++sortOrder);
+  // The running API sends this to the website within a minute.
+  if (process.env.REVALIDATION_SECRET) await prisma.cacheRefresh.create({ data: { tags: ['packages'], paths: [] } });
+}
+
+main()
+  .catch((error) => {
+    console.error('❌ Seed failed:', error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

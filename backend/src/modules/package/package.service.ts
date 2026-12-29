@@ -1,13 +1,19 @@
 import { Prisma } from '@prisma/client';
 import { PackageRepository } from './package.repository';
 import {
+  EMPTY_PACKAGE_DETAILS,
   CreatePackageDtoType,
+  DuplicatePackageDtoType,
   UpdatePackageDtoType,
   GetPackagesDtoType,
   GetPackagesAdminDtoType,
-  PackageDetailsDtoType,
+  UpdatePackageDetailsDtoType,
   PackageRouteDtoType,
   PackageDeparturesDtoType,
+  PackageGroupPricesDtoType,
+  PackageTripMapsDtoType,
+  GroupPrice,
+  TripMap,
 } from './dto';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -57,6 +63,12 @@ const toDeparture = ({ id, startDate, price, spotsLeft }: { id: string; startDat
   spotsLeft,
 });
 
+/** Only ever written through their DTOs. */
+const toLists = ({ groupPrices, tripMaps }: { groupPrices: Prisma.JsonValue; tripMaps: Prisma.JsonValue }) => ({
+  groupPrices: groupPrices as GroupPrice[],
+  tripMaps: tripMaps as TripMap[],
+});
+
 /** The database refuses a destination or activity that doesn't exist; say so in plain words. */
 async function withKnownLinks<T>(save: () => Promise<T>): Promise<T> {
   try {
@@ -72,15 +84,40 @@ async function withKnownLinks<T>(save: () => Promise<T>): Promise<T> {
 export class PackageService {
   constructor(private repository: PackageRepository) {}
 
-  async create(dto: CreatePackageDtoType) {
-    // The page address. It stays the same if the package is renamed, so links keep working.
-    const slug = slugify(dto.name);
-    if (!slug) throw new ApiError(400, 'The name needs at least one letter (A-Z) or number');
-    if (await this.repository.slugExists(slug)) throw new ApiError(409, 'There is already a package with this name');
+  async create({ overview, ...dto }: CreatePackageDtoType) {
+    const slug = await this.newSlug(dto.name);
     const sortOrder = dto.sortOrder ?? (await this.repository.nextSortOrder());
-    const created = await withKnownLinks(() => this.repository.create({ ...toColumns(dto), slug, sortOrder }));
+    const created = await withKnownLinks(() => this.repository.create({ ...toColumns(dto), ...(overview && { details: { ...EMPTY_PACKAGE_DETAILS, overview } }), slug, sortOrder }));
     void revalidateFrontendTags([REVALIDATE_TAG]);
     return toResponse(created);
+  }
+
+  /** Copies everything but the dates. The copy starts hidden and not featured, so it can be finished first. */
+  async duplicate(id: string, { name }: DuplicatePackageDtoType) {
+    const source = await this.repository.findById(id);
+    if (!source) throw new ApiError(404, 'Package not found');
+    const { imageUrl, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, details, route } = source;
+    const { groupPrices, tripMaps } = toLists(source);
+    const slug = await this.newSlug(name);
+    const created = await withKnownLinks(async () =>
+      this.repository.create({
+        name, slug, imageUrl, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, groupPrices, tripMaps,
+        details: details ?? undefined,
+        route: route ?? undefined,
+        isActive: false,
+        sortOrder: await this.repository.nextSortOrder(),
+      }),
+    );
+    void revalidateFrontendTags([REVALIDATE_TAG]);
+    return toResponse(created);
+  }
+
+  /** The page address. It stays the same if the package is renamed, so links keep working. */
+  private async newSlug(name: string) {
+    const slug = slugify(name);
+    if (!slug) throw new ApiError(400, 'The name needs at least one letter (A-Z) or number');
+    if (await this.repository.slugExists(slug)) throw new ApiError(409, 'There is already a package with this name');
+    return slug;
   }
 
   async findAllPublic(dto: GetPackagesDtoType) {
@@ -110,15 +147,31 @@ export class PackageService {
   async findById(id: string) {
     const found = await this.repository.findById(id);
     if (!found) throw new ApiError(404, 'Package not found');
-    return { ...toResponse(found), departures: found.departures.map(toDeparture) };
+    const travelers = await this.repository.countTravelers(id);
+    const departures = found.departures.map((departure) => {
+      const onThisDate = travelers.filter(({ startDate }) => startDate.getTime() === departure.startDate.getTime());
+      return {
+        ...toDeparture(departure),
+        booked: onThisDate.reduce((sum, { booked }) => sum + booked, 0),
+        waiting: onThisDate.reduce((sum, { waiting }) => sum + waiting, 0),
+      };
+    });
+    return { ...toResponse(found), ...toLists(found), departures };
   }
 
-  /** One package with everything its own page shows. Departures without a price of their own get the package's. */
+  /**
+   * One package with everything its own page shows. Departures without a price of their own get the package's;
+   * `hasOwnPrice` tells them apart, because an own price is used instead of the group prices.
+   */
   async findBySlugPublic(slug: string) {
     const found = await this.repository.findPublicBySlug({ slug, ...VISIBLE }, startOfToday());
     if (!found) throw new ApiError(404, 'Package not found');
     const item = toResponse(found);
-    return { ...item, departures: found.departures.map(toDeparture).map((departure) => ({ ...departure, price: departure.price ?? item.price })) };
+    return {
+      ...item,
+      ...toLists(found),
+      departures: found.departures.map(toDeparture).map((departure) => ({ ...departure, price: departure.price ?? item.price, hasOwnPrice: departure.price !== null })),
+    };
   }
 
   async findUpcomingDepartures() {
@@ -130,8 +183,9 @@ export class PackageService {
     }));
   }
 
-  async updateDetails(id: string, details: PackageDetailsDtoType) {
-    await this.repository.update(id, { details });
+  async updateDetails(id: string, details: UpdatePackageDetailsDtoType) {
+    await this.findById(id);
+    await this.repository.mergeDetails(id, details, EMPTY_PACKAGE_DETAILS);
     return this.published(id);
   }
 
@@ -140,9 +194,23 @@ export class PackageService {
     return this.published(id);
   }
 
-  async replaceDepartures(id: string, { departures }: PackageDeparturesDtoType) {
+  async updateGroupPrices(id: string, { groupPrices }: PackageGroupPricesDtoType) {
+    await this.repository.update(id, { groupPrices });
+    return this.published(id);
+  }
+
+  async updateTripMaps(id: string, { tripMaps }: PackageTripMapsDtoType) {
+    await this.repository.update(id, { tripMaps });
+    return this.published(id);
+  }
+
+  async replaceDepartures(id: string, { departures, departuresIntro }: PackageDeparturesDtoType) {
     await this.findById(id);
-    await this.repository.replaceDepartures(id, departures.map((departure) => ({ ...departure, startDate: new Date(departure.startDate) })));
+    await this.repository.replaceDepartures(
+      id,
+      departures.map((departure) => ({ ...departure, startDate: new Date(departure.startDate) })),
+      departuresIntro === undefined ? undefined : { patch: { departuresIntro }, empty: EMPTY_PACKAGE_DETAILS },
+    );
     return this.published(id);
   }
 

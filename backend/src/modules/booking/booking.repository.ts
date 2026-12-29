@@ -94,7 +94,7 @@ export class BookingRepository {
       if (!departure) return false;
       throw new ApiError(
         409,
-        `This date has ${departure.spotsLeft} ${departure.spotsLeft === 1 ? 'place' : 'places'} left, but the booking needs ${travelers}. To take it anyway, first raise the places left in the package's Dates tab.`,
+        `This date has ${departure.spotsLeft} ${departure.spotsLeft === 1 ? 'place' : 'places'} left, but the booking needs ${travelers}. To take it anyway, first raise the places left in the package's Departures tab.`,
       );
     }
     await tx.booking.update({ where: { id }, data: { placesHeld: travelers } });

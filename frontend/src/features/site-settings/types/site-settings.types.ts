@@ -10,5 +10,7 @@ export interface SiteSettings {
   phone?: string;
   address?: string;
   openingHours?: string;
+  /** The office on Google Maps: coordinates, or a place name it finds. Without it there is no map. */
+  mapPlace?: string;
   socialLinks: SocialLink[];
 }

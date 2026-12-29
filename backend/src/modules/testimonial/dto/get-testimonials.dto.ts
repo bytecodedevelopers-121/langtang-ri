@@ -6,6 +6,8 @@ export const GetTestimonialsDto = z.object({
   perPage: z.string().optional(),
   /** A testimonial with both a review and a video is returned for either kind. */
   kind: z.enum(['written', 'video']).optional(),
+  /** The slug of a package, for only the ones about that trip. */
+  package: z.string().optional(),
 });
 
 export type GetTestimonialsDtoType = z.infer<typeof GetTestimonialsDto>;

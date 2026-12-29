@@ -1,4 +1,4 @@
-import type { PackageDetails, RouteMap, RouteStop, StayPhoto } from "../types/package-details.types";
+import type { GroupPrice, PackageDetails, RouteMap, RouteStop, StayPhoto, TripMap } from "../types/package-details.types";
 import { smoothPath } from "./smooth-path";
 
 /** Mirrors backend/src/modules/package/dto/package-details.dto.ts. */
@@ -15,7 +15,6 @@ interface ApiDetails {
   included: string[];
   excluded: string[];
   departuresIntro: string;
-  mapImageUrl: string | null;
   information: { title: string; text: string; points: string[] }[];
 }
 
@@ -27,7 +26,10 @@ interface ApiRoute {
 export interface ApiPackageDetails {
   details: ApiDetails | null;
   route: ApiRoute | null;
-  departures: { startDate: string; price: number; spotsLeft: number }[];
+  departures: { startDate: string; price: number; hasOwnPrice: boolean; spotsLeft: number }[];
+  /** Missing in answers cached before these were added. */
+  groupPrices?: GroupPrice[];
+  tripMaps?: TripMap[];
 }
 
 const MAP = { width: 872, height: 468 };
@@ -51,7 +53,7 @@ function toRoute({ returnsToStart, stops }: ApiRoute): RouteMap | null {
   return { viewBox: { x: 0, y: 0, ...MAP }, lines: line ? [line] : [], stops: placed, startAt: 0 };
 }
 
-export function toPackageDetails({ details, route, departures }: ApiPackageDetails, days: number): PackageDetails {
+export function toPackageDetails({ details, route, departures, groupPrices = [], tripMaps = [] }: ApiPackageDetails, days: number): PackageDetails {
   return {
     maxAltitude: details?.maxAltitude ?? null,
     grade: details?.grade ?? "",
@@ -74,8 +76,9 @@ export function toPackageDetails({ details, route, departures }: ApiPackageDetai
     included: details?.included ?? [],
     excluded: details?.excluded ?? [],
     departuresIntro: details?.departuresIntro ?? "",
-    departures: departures.map(({ startDate, price, spotsLeft }) => ({ startDate, endDate: endOfTrip(startDate, days), price, spotsLeft })),
-    mapImage: details?.mapImageUrl ?? null,
+    departures: departures.map(({ startDate, price, hasOwnPrice, spotsLeft }) => ({ startDate, endDate: endOfTrip(startDate, days), price, hasOwnPrice, spotsLeft })),
+    groupPrices,
+    tripMaps,
     information: details?.information ?? [],
   };
 }

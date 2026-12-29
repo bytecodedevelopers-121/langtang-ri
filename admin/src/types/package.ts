@@ -59,7 +59,6 @@ export interface PackageDetails {
   included: string[];
   excluded: string[];
   departuresIntro: string;
-  mapImageUrl: string | null;
   information: { title: string; text: string; points: string[] }[];
 }
 
@@ -96,11 +95,36 @@ export interface PackageDeparture {
   spotsLeft: number;
 }
 
-/** What one package returns; the list leaves these three out. */
+/** With the travellers on its bookings: those with a place, and those waiting for an answer. */
+export interface SavedDeparture extends PackageDeparture {
+  id: string;
+  booked: number;
+  waiting: number;
+}
+
+/** What each person pays in a group of this size. */
+export interface GroupPrice {
+  minPeople: number;
+  maxPeople: number;
+  price: number;
+  /** Used instead of `price` while there is one. */
+  offerPrice: number | null;
+}
+
+export interface TripMap {
+  title: string;
+  imageUrl: string;
+  description: string;
+}
+
+/** What one package returns; the list leaves these out. */
 export interface PackageWithDetails extends Package {
   details: PackageDetails | null;
   route: PackageRoute | null;
-  departures: (PackageDeparture & { id: string })[];
+  departures: SavedDeparture[];
+  /** Smallest group first. Empty when everyone pays the package's price. */
+  groupPrices: GroupPrice[];
+  tripMaps: TripMap[];
 }
 
 export interface PackageFormValues {
@@ -112,6 +136,8 @@ export interface PackageFormValues {
   activityId: string;
   seasons: TravelSeason[];
   mapLocation: MapLocation | null;
+  /** Only when adding one. Later it is part of the details. */
+  overview?: string;
   isFeatured?: boolean;
   isActive?: boolean;
 }

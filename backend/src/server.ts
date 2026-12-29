@@ -1,6 +1,7 @@
 import app from "./app";
 import { appConfig } from "./config/app-config";
 import prisma from "./config/prisma";
+import { cacheRefreshService } from "./config/container";
 import { ensureUploadFolders } from "./config/storage";
 // ── Crash guards ───────────────────────────────────────────────────────────
 process.on("uncaughtException", (err: Error) => {
@@ -25,6 +26,7 @@ const shutdown = async (
     console.log("✅ HTTP server closed");
 
     try {
+      await cacheRefreshService.stop();
       await prisma.$disconnect();
       console.log("✅ Database disconnected");
     } catch (err) {
@@ -56,6 +58,8 @@ async function startServer() {
       );
       console.log(`🌍 Environment: ${appConfig.env}`);
     });
+
+    cacheRefreshService.start();
 
     process.on("SIGTERM", () => shutdown("SIGTERM", server));
     process.on("SIGINT", () => shutdown("SIGINT", server));

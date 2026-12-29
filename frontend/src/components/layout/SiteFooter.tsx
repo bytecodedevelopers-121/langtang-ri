@@ -2,12 +2,14 @@ import { Clock, Mail, MapPin, Phone, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AssociationLogo } from "@/components/ui/AssociationLogo";
 import { Container } from "@/components/ui/Container";
 import { Logo } from "@/components/ui/Logo";
 import { SocialIcon } from "@/components/ui/SocialIcon";
 import { routes } from "@/config/routes";
 import { siteConfig } from "@/config/site";
 import { getFeaturedPackages } from "@/features/packages/api/get-packages";
+import { getFooterAssociations } from "@/features/site-pages/api/get-footer-associations";
 import type { SiteSettings } from "@/features/site-settings/types/site-settings.types";
 import { FooterLinks } from "./FooterLinks";
 
@@ -21,14 +23,6 @@ const quickLinks = [
   { label: "Contact us", href: routes.contact },
 ];
 
-const associations = [
-  { name: "Government of Nepal", file: "nepal-government" },
-  { name: "Nepal Mountaineering Association", file: "nma" },
-  { name: "Nepal Tourism Board", file: "ntb" },
-  { name: "Trekking Agencies' Association of Nepal", file: "taan" },
-  { name: "Tripadvisor", file: "tripadvisor" },
-];
-
 function ContactRow({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <li className="flex items-center gap-3.5 leading-[26px]">
@@ -40,7 +34,8 @@ function ContactRow({ icon: Icon, children }: { icon: LucideIcon; children: Reac
 
 export async function SiteFooter({ settings }: { settings: SiteSettings }) {
   const { email, phone, address, openingHours, socialLinks } = settings;
-  const packages = (await getFeaturedPackages()).slice(0, 7);
+  const [featured, associations] = await Promise.all([getFeaturedPackages(), getFooterAssociations()]);
+  const packages = featured.slice(0, 7);
   const hasContact = Boolean(email || phone || address || openingHours);
 
   return (
@@ -66,13 +61,11 @@ export async function SiteFooter({ settings }: { settings: SiteSettings }) {
                 ))}
               </ul>
             )}
-            <ul aria-label="Associations" className="mt-8 flex flex-wrap items-center gap-4">
-              {associations.map(({ name, file }) => (
-                <li key={file} className={file === "tripadvisor" ? "relative h-10 w-[152px]" : "relative size-10"}>
-                  <Image src={`/images/logos/${file}.webp`} alt={name} fill sizes="152px" className="object-contain" />
-                </li>
-              ))}
-            </ul>
+            {associations.length > 0 && (
+              <ul aria-label="Associations" className="mt-8 flex flex-wrap items-center gap-4">
+                {associations.map((item, index) => <li key={index}><AssociationLogo item={item} className="h-10 max-w-[152px]" /></li>)}
+              </ul>
+            )}
           </div>
 
           <div className="lg:pt-[84px]"><FooterLinks title="Quick Links" links={quickLinks} /></div>

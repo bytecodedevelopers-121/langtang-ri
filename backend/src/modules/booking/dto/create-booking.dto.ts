@@ -1,15 +1,16 @@
 import { z } from 'zod';
-import { bookingOptions } from '../booking-options';
+import { GROUP_LIMIT } from '../../booking-options/dto';
 
 const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((text) => text || null);
 
 export const CreateBookingDto = z.object({
   packageSlug: z.string().min(1).max(255),
   startDate: z.iso.date(),
-  travelers: z.number().int().min(1).max(bookingOptions.maxTravelers),
+  travelers: z.number().int().min(1).max(GROUP_LIMIT),
   addOnIds: z.array(z.string().max(50)).max(20).transform((ids) => [...new Set(ids)]),
   promoCode: optionalText(40),
-  paymentChoice: z.enum(['DEPOSIT', 'FULL']),
+  /** One of the deposits on offer, or null to pay in full. */
+  depositPercent: z.number().int().nullable(),
   /** The total the traveller was shown. The booking is refused if it isn't the real one. */
   total: z.number().nonnegative(),
   fullName: z.string().trim().min(1).max(150),

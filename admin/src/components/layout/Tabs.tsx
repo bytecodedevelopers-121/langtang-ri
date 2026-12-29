@@ -1,8 +1,12 @@
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/utils";
 
 export interface TabItem {
   value: string;
   label: string;
+  icon?: LucideIcon;
+  /** Marks a tab whose form isn't saved yet. */
+  hasUnsavedChanges?: boolean;
 }
 
 interface TabsProps {
@@ -11,24 +15,37 @@ interface TabsProps {
   onChange: (value: string) => void;
 }
 
+/** The open tab may be one that was slid out of view. */
+const showTab = (tab: HTMLButtonElement | null) => tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+
 export function Tabs({ tabs, value, onChange }: TabsProps) {
   return (
-    <div className="flex gap-1 border-b border-gray-200">
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type="button"
-          onClick={() => onChange(tab.value)}
-          className={cn(
-            "-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors",
-            value === tab.value
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-gray-500 hover:text-gray-700",
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
+    // Slides sideways when the tabs don’t fit, as on a phone.
+    <div className="overflow-x-auto">
+      <div className="flex min-w-max gap-1 border-b border-gray-200">
+        {tabs.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            ref={value === tab.value ? showTab : undefined}
+            onClick={() => onChange(tab.value)}
+            className={cn(
+              "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+              value === tab.value
+                ? "border-indigo-600 text-indigo-600"
+                : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800",
+            )}
+          >
+            {tab.icon && <tab.icon aria-hidden="true" className="h-4 w-4" />}
+            {tab.label}
+            {tab.hasUnsavedChanges && (
+              <span title="Not saved yet" className="inline-block h-2 w-2 rounded-full bg-amber-500 align-middle">
+                <span className="sr-only">(not saved yet)</span>
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

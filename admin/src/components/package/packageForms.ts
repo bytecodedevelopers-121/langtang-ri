@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { formatCoordinates, isInNepal, parseCoordinates } from "@/lib/nepalMap/coordinates";
 import { toLines } from "@/lib/textLines";
-import type { MapLocation } from "@/types/package";
+import type { MapLocation, PackageDetails } from "@/types/package";
+
+/** The details are edited in several tabs. Each saves only its own parts. */
+export interface DetailsFormProps {
+  defaultValues: PackageDetails | null;
+  onSubmit: (details: Partial<PackageDetails>) => Promise<boolean>;
+}
 
 /** Matches the limits in backend/src/modules/package/dto/package-details.dto.ts. */
 export const linesField = (max: number) =>

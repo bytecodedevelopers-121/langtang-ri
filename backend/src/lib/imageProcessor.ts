@@ -20,17 +20,22 @@ export interface ProcessedImage {
   buffer: Buffer;
   width: number;
   height: number;
+  extension: 'jpg' | 'webp';
 }
 
 export async function processImage(buffer: Buffer, preset: ImagePreset): Promise<ProcessedImage> {
   const { width, height, quality, fit } = PRESETS[preset];
-  const image = sharp(buffer).resize(width, height, {
+  // Phones store the photo sideways with a note to turn it. That note is dropped with the rest of the metadata.
+  const image = sharp(buffer).autoOrient().resize(width, height, {
     fit,
     position: 'center',
     withoutEnlargement: fit === 'inside',
   });
-  const outBuffer = await image.jpeg({ quality }).toBuffer();
+  // JPEG has no transparency: a see-through logo would get a black background.
+  const isSeeThrough = Boolean((await sharp(buffer).metadata()).hasAlpha) && !(await sharp(buffer).stats()).isOpaque;
+  const extension = isSeeThrough && preset === 'contentImage' ? 'webp' : 'jpg';
+  const outBuffer = await (extension === 'webp' ? image.webp({ quality }) : image.flatten({ background: 'white' }).jpeg({ quality })).toBuffer();
   const { width: outWidth, height: outHeight } = await sharp(outBuffer).metadata();
 
-  return { buffer: outBuffer, width: outWidth ?? width, height: outHeight ?? (height ?? width) };
+  return { buffer: outBuffer, width: outWidth ?? width, height: outHeight ?? (height ?? width), extension };
 }

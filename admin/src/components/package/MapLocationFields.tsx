@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { MapPin } from "lucide-react";
 import { FormSection } from "@/components/form/FormSection";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -46,6 +47,7 @@ export function MapLocationFields() {
   return (
     <FormSection
       title="Place on the map"
+      icon={MapPin}
       description="Shows the package as a pin on the home page's map of Nepal. Leave it empty for trips that shouldn't be there, such as those in Tibet or Bhutan."
     >
       <div className="sm:col-span-2">

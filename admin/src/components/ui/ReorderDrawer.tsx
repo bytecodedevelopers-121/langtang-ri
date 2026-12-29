@@ -10,6 +10,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { moveItem } from "@/lib/moveItem";
 import { cn } from "@/utils";
 
 type MoveDirection = "up" | "down" | "top" | "bottom";
@@ -31,13 +32,6 @@ interface ReorderDrawerProps {
   onClose: () => void;
   onSave: (ids: string[]) => void;
   isSaving: boolean;
-}
-
-function moveTo<T>(list: T[], from: number, to: number): T[] {
-  const next = [...list];
-  const [moved] = next.splice(from, 1);
-  next.splice(to, 0, moved!);
-  return next;
 }
 
 // Drag-and-drop (plus top/up/down/bottom buttons) reordering of one flat list
@@ -78,7 +72,7 @@ export function ReorderDrawer({
             ? 0
             : ordered.length - 1;
     if (target < 0 || target >= ordered.length || target === index) return;
-    setOrdered(moveTo(ordered, index, target));
+    setOrdered(moveItem(ordered, index, target));
   };
 
   const endDrag = () => {
@@ -142,7 +136,7 @@ export function ReorderDrawer({
               onDrop={(e) => {
                 e.preventDefault();
                 if (dragIndex !== null && dragIndex !== index)
-                  setOrdered(moveTo(ordered, dragIndex, index));
+                  setOrdered(moveItem(ordered, dragIndex, index));
                 endDrag();
               }}
               onDragEnd={endDrag}

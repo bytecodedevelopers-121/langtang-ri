@@ -13,6 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:seed": "prisma db seed",
+    "db:seed:packages": "ts-node --transpile-only prisma/seed-packages.ts",
     "test": "vitest run",
     "prisma:deploy": "prisma migrate deploy",
     "typecheck": "tsc -p tsconfig.check.json"

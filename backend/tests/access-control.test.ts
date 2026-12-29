@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { readFile, rm } from 'node:fs/promises';
+import { access, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import bcrypt from 'bcrypt';
 import sharp from 'sharp';
@@ -9,6 +9,8 @@ import type { Booking } from '@prisma/client';
 import app from '../src/app';
 import prisma from '../src/config/prisma';
 import { bookingAlertEmail, bookingReceivedEmail } from '../src/modules/booking/booking.mail';
+import { enquiryAdminAlertEmail } from '../src/modules/contact-message/contact-message.mail';
+import { processImage } from '../src/lib/imageProcessor';
 import { normalizeYoutubeUrl } from '../src/lib/youtube';
 
 const PASSWORD = 'Correct-horse-1';
@@ -44,15 +46,17 @@ beforeAll(async () => {
   await prisma.categoryType.deleteMany();
   await prisma.urlInfo.deleteMany({ where: { ownerType: 'blog' } });
   await prisma.contactMessage.deleteMany();
+  await prisma.trekAlbum.deleteMany();
   await prisma.companyDocument.deleteMany();
   await prisma.teamMember.deleteMany();
   await prisma.testimonial.deleteMany();
   await prisma.booking.deleteMany();
+  await prisma.bookingOptions.deleteMany();
   await prisma.package.deleteMany();
   await prisma.activity.deleteMany();
   await prisma.destination.deleteMany();
 
-  const names = ['create:user', 'read:user', 'update:user', 'delete:user', 'create:role', 'read:role', 'update:role', 'read:blog', 'delete:blog', 'create:document', 'read:document', 'update:document', 'delete:document', 'create:team', 'read:team', 'update:team', 'delete:team', 'create:testimonial', 'read:testimonial', 'update:testimonial', 'delete:testimonial', 'create:destination', 'read:destination', 'update:destination', 'delete:destination', 'create:activity', 'read:activity', 'update:activity', 'delete:activity', 'create:package', 'read:package', 'update:package', 'delete:package', 'read:booking', 'update:booking', 'delete:booking', 'create:payment', 'delete:payment'];
+  const names = ['create:user', 'read:user', 'update:user', 'delete:user', 'create:role', 'read:role', 'update:role', 'read:blog', 'delete:blog', 'create:document', 'read:document', 'update:document', 'delete:document', 'create:team', 'read:team', 'update:team', 'delete:team', 'create:testimonial', 'read:testimonial', 'update:testimonial', 'delete:testimonial', 'create:destination', 'read:destination', 'update:destination', 'delete:destination', 'create:activity', 'read:activity', 'update:activity', 'delete:activity', 'create:package', 'read:package', 'update:package', 'delete:package', 'read:booking', 'update:booking', 'delete:booking', 'create:payment', 'delete:payment', 'read:album', 'update:album', 'delete:album', 'read:booking-options', 'update:booking-options'];
   for (const name of names) {
     const [action, subject] = name.split(':');
     ids[name] = (await prisma.permission.create({ data: { name, action, subject } })).id;
@@ -176,6 +180,19 @@ describe('uploads', () => {
     await rm(file);
   });
 
+  it('keeps a see-through logo see-through, and saves photos as JPEG', async () => {
+    const saved = async (alpha: number, preset: 'contentImage' | 'avatar' = 'contentImage') => {
+      const png = await sharp({ create: { width: 8, height: 8, channels: 4, background: { r: 255, g: 0, b: 0, alpha } } }).png().toBuffer();
+      const { buffer, extension } = await processImage(png, preset);
+      const { data, info } = await sharp(buffer).raw().toBuffer({ resolveWithObject: true });
+      return { extension, pixel: [...data.subarray(0, info.channels)] };
+    };
+    expect(await saved(0)).toMatchObject({ extension: 'webp', pixel: [expect.any(Number), expect.any(Number), expect.any(Number), 0] });
+    expect((await saved(1)).extension).toBe('jpg');
+    // White, not black, where the format can't be see-through.
+    expect(await saved(0, 'avatar')).toEqual({ extension: 'jpg', pixel: [255, 255, 255] });
+  });
+
   it('no longer exposes open upload, read or delete routes', async () => {
     expect((await call('POST', '/files/upload/public', { form: await imageForm() })).status).toBe(404);
     expect((await call('GET', '/files/private/x.jpg', { as: 'basic' })).status).toBe(404);
@@ -218,6 +235,21 @@ describe('content', () => {
     expect((await call('POST', '/blogs', { as: 'super', body: { ...post, title: '!!!!!!' } })).status).toBe(400);
     await prisma.blog.update({ where: { id: created.id }, data: { isActive: false } });
     expect((await call('GET', '/blogs/packing-for-a-trek')).status).toBe(404);
+  });
+
+  it('lets a page or category lose its parent, and its text', async () => {
+    const make = async (url: string, body: object): Promise<string> => (await call('POST', url, { as: 'super', body })).body.data.id;
+    const parent = await make('/pages', { title: 'Legal' });
+    const page = await make('/pages', { title: 'Cookies', parentId: parent });
+    expect((await call('PATCH', `/pages/${page}`, { as: 'super', body: { title: 'Cookie policy' } })).body.data.parentId).toBe(parent);
+    expect((await call('PATCH', `/pages/${page}`, { as: 'super', body: { parentId: null } })).body.data.parentId).toBeNull();
+    await prisma.page.deleteMany({ where: { id: { in: [page, parent] } } });
+
+    const type = await prisma.categoryType.create({ data: { key: 'parents', name: 'Parents' } });
+    const above = await make('/categories', { title: 'Above', typeId: type.id });
+    const below = await make('/categories', { title: 'Below', typeId: type.id, parentId: above, description: '<p>Old</p>' });
+    const cleared = await call('PATCH', `/categories/${below}`, { as: 'super', body: { parentId: null, description: '' } });
+    expect(cleared.body.data).toMatchObject({ parentId: null, description: '' });
   });
 
   it('shows visitors only the documents that are switched on', async () => {
@@ -328,6 +360,33 @@ describe('content', () => {
     expect((await add({ name: 'India' })).status).toBe(201);
   });
 
+  it('links a testimonial to the package it is about', async () => {
+    const post = (path: string, body: object) => call('POST', path, { as: 'manager', body });
+    const place = (await post('/destinations', { name: 'Review Land' })).body.data;
+    const activity = (await post('/activities', { name: 'Reviewing' })).body.data;
+    const trek = { price: 500, durationDays: 5, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] };
+    const first = (await post('/packages', { ...trek, name: 'Reviewed Trek' })).body.data;
+    const second = (await post('/packages', { ...trek, name: 'Quiet Trek' })).body.data;
+    const about = async (slug: string) => (await call('GET', `/testimonials?package=${slug}`)).body.data.items.map((x: { name: string }) => x.name);
+
+    expect((await post('/testimonials', { name: 'Lost', quote: 'x', packageId: 'nothing' })).status).toBe(400);
+    const linked = (await post('/testimonials', { name: 'About the trek', quote: 'Great', packageId: first.id })).body.data;
+    expect(linked.package).toEqual({ id: first.id, name: 'Reviewed Trek' });
+    const general = (await post('/testimonials', { name: 'General', quote: 'Kind people' })).body.data;
+    expect(await about('reviewed-trek')).toEqual(['About the trek']);
+    expect(await about('quiet-trek')).toEqual([]);
+
+    await call('PATCH', `/testimonials/${linked.id}`, { as: 'manager', body: { packageId: null } });
+    expect(await about('reviewed-trek')).toEqual([]);
+    await call('PATCH', `/testimonials/${linked.id}`, { as: 'manager', body: { packageId: first.id } });
+
+    // The review outlives the package.
+    expect((await call('DELETE', `/packages/${first.id}`, { as: 'manager' })).status).toBe(200);
+    expect((await call('GET', `/testimonials/admin/${linked.id}`, { as: 'manager' })).body.data).toMatchObject({ name: 'About the trek', packageId: null, package: null });
+    for (const { id } of [linked, general]) await call('DELETE', `/testimonials/${id}`, { as: 'manager' });
+    for (const path of [`/packages/${second.id}`, `/destinations/${place.id}`, `/activities/${activity.id}`]) await call('DELETE', path, { as: 'manager' });
+  });
+
   it('publishes a package only while it, its destination and its activity are all shown', async () => {
     const post = (path: string, body: object, as = 'manager') => call('POST', path, { as, body });
     const place = (await post('/destinations', { name: 'Mustang' })).body.data;
@@ -348,6 +407,10 @@ describe('content', () => {
     }
     const created = (await post('/packages', trek)).body.data;
     expect((await post('/packages', trek)).status).toBe(409);
+    const described = (await post('/packages', { ...trek, name: 'Hidden Draft', overview: '<p>Quiet days.</p>', isActive: false })).body.data;
+    expect((await call('GET', `/packages/admin/${described.id}`, { as: 'manager' })).body.data.details).toMatchObject({ overview: '<p>Quiet days.</p>', itinerary: [] });
+    expect((await post('/packages', { ...trek, name: 'Too Long', overview: 'a'.repeat(5001) })).status).toBe(400);
+    await call('DELETE', `/packages/${described.id}`, { as: 'manager' });
     expect(await publicList()).toEqual([
       {
         id: created.id,
@@ -421,6 +484,7 @@ describe('content', () => {
     const activity = await make('/activities', { name: 'Walking' });
     const { id, slug } = await make('/packages', { name: 'Langtang Loop', price: 690, durationDays: 7, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] });
     const put = (part: string, body: unknown, as = 'manager') => call('PUT', `/packages/${id}/${part}`, { as, body });
+    const patchDetails = (body: unknown, as = 'manager') => call('PATCH', `/packages/${id}/details`, { as, body });
     const open = async () => (await call('GET', `/packages/slug/${slug}`)).body.data;
 
     expect(await open()).toMatchObject({ slug, price: 690, details: null, route: null, departures: [] });
@@ -428,14 +492,36 @@ describe('content', () => {
     const details = {
       headline: 'Close to Kathmandu', overview: '', highlights: ['Kyanjin Gompa'], maxAltitude: 4984, grade: 'Moderate', startsAndEnds: '', groupSize: '',
       itineraryIntro: '', itinerary: [{ title: 'Drive', description: '', accommodation: 'Tea house', meals: '', maxAltitude: null }],
-      included: [], excluded: [], departuresIntro: '', mapImageUrl: null, information: [],
+      included: [], excluded: [], departuresIntro: '', information: [],
     };
     const stay = { name: '', walk: '', description: '', amenities: [], highlights: [], photos: [] };
     const route = { returnsToStart: true, stops: [{ name: 'Syabrubesi', altitude: 1503, day: 1, x: 10.5, y: 50, label: 'above', stay }] };
-    expect((await put('details', details, 'basic')).status).toBe(403);
-    expect((await put('details', { ...details, mapImageUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await patchDetails(details, 'basic')).status).toBe(403);
+    expect((await patchDetails({ ...details, maxAltitude: 9001 })).status).toBe(400);
+    const map = { title: 'Langtang Loop map', imageUrl: 'https://example.com/map.jpg', description: 'From Syabrubesi' };
+    expect((await put('trip-maps', { tripMaps: [map] }, 'basic')).status).toBe(403);
+    expect((await put('trip-maps', { tripMaps: [{ ...map, imageUrl: 'javascript:alert(1)' }] })).status).toBe(400);
+    expect((await put('trip-maps', { tripMaps: [map] })).status).toBe(200);
+    const row = (minPeople: number, maxPeople: number, price: number, offerPrice: number | null = null) => ({ minPeople, maxPeople, price, offerPrice });
+    const groupPrices = [row(1, 1, 690), row(2, 5, 600, 580)];
+    expect((await put('group-prices', { groupPrices }, 'basic')).status).toBe(403);
+    // Overlapping, a gap, upside down, and an offer that isn't one.
+    for (const bad of [[row(1, 3, 690), row(3, 5, 600)], [row(1, 1, 690), row(3, 5, 600)], [row(4, 2, 690)], [row(1, 1, 690, 690)]]) {
+      expect((await put('group-prices', { groupPrices: bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await put('group-prices', { groupPrices })).status).toBe(200);
+    expect(await open()).toMatchObject({ groupPrices, tripMaps: [map] });
     expect((await put('route', { ...route, stops: [{ ...route.stops[0], x: 101 }] })).status).toBe(400);
-    expect((await put('details', details)).status).toBe(200);
+    expect((await patchDetails(details)).status).toBe(200);
+    // Two tabs saved at the same moment are both kept, and so is everything they didn't send.
+    const included = ['<strong>All</strong> permits', 'Food & lodging'];
+    const both = await Promise.all([patchDetails({ included }), patchDetails({ grade: 'Hard' }), patchDetails({ headline: 'Quiet valley' })]);
+    expect(both.map(({ status }) => status)).toEqual([200, 200, 200]);
+    expect((await open()).details).toEqual({ ...details, included, grade: 'Hard', headline: 'Quiet valley' });
+    expect((await patchDetails({ included: ['<strong> </strong>'] })).status).toBe(400);
+    expect((await patchDetails({ included: ['a'.repeat(301)] })).status).toBe(400);
+    expect((await call('PATCH', '/packages/nope/details', { as: 'manager', body: { grade: '' } })).status).toBe(404);
+    await patchDetails(details);
     expect((await put('route', route)).status).toBe(200);
     expect(await open()).toMatchObject({ details, route });
     // The lists stay light.
@@ -449,15 +535,36 @@ describe('content', () => {
     expect((await put('departures', { departures: [{ ...soon, startDate: '2027-02-30' }] })).status).toBe(400);
     const saved = (await put('departures', { departures: [later, soon, past] })).body.data.departures;
     expect(saved).toMatchObject([past, soon, later]);
-    expect((await open()).departures).toMatchObject([{ ...soon, price: 690 }, later]);
+    expect((await open()).departures).toMatchObject([{ ...soon, price: 690, hasOwnPrice: false }, { ...later, hasOwnPrice: true }]);
     expect((await call('GET', '/packages/departures')).body.data).toMatchObject([
       { ...soon, price: 690, package: { slug, name: 'Langtang Loop', durationDays: 7 } },
       { ...later, package: { slug } },
     ]);
 
+    // A copy has everything but the dates, and starts hidden.
+    await call('PATCH', `/packages/${id}`, { as: 'manager', body: { isFeatured: true, mapLocation: { region: 'langtang', latitude: 28.2, longitude: 85.5 } } });
+    const duplicate = (name: string, as = 'manager', from = id) => call('POST', `/packages/${from}/duplicate`, { as, body: { name } });
+    expect((await duplicate('Second Loop', 'basic')).status).toBe(403);
+    expect((await duplicate('Langtang  loop')).status).toBe(409);
+    expect((await duplicate(' ')).status).toBe(400);
+    expect((await duplicate('Second Loop', 'manager', 'nope')).status).toBe(404);
+    const copy = await duplicate('Second Loop');
+    expect(copy.status).toBe(201);
+    expect((await call('GET', `/packages/admin/${copy.body.data.id}`, { as: 'manager' })).body.data).toMatchObject({
+      name: 'Second Loop', slug: 'second-loop', price: 690, durationDays: 7, seasons: ['APR_MAY'], destinationId: place.id, activityId: activity.id,
+      mapLocation: { region: 'langtang', latitude: 28.2, longitude: 85.5 }, details, route, groupPrices, tripMaps: [map], departures: [], isActive: false, isFeatured: false,
+    });
+    expect((await call('GET', '/packages/slug/second-loop')).status).toBe(404);
+    // Editing the copy leaves the first one alone.
+    await call('PATCH', `/packages/${copy.body.data.id}/details`, { as: 'manager', body: { headline: 'Changed' } });
+    expect((await open()).details.headline).toBe(details.headline);
+    expect((await call('DELETE', `/packages/${copy.body.data.id}`, { as: 'manager' })).status).toBe(200);
+
     // A departure that stays in the list keeps its id; one left out is removed.
     const kept = (await put('departures', { departures: [{ ...soon, spotsLeft: 2 }] })).body.data.departures;
-    expect(kept).toEqual([{ ...soon, spotsLeft: 2, id: saved[1].id }]);
+    expect(kept).toEqual([{ ...soon, spotsLeft: 2, id: saved[1].id, booked: 0, waiting: 0 }]);
+    await put('departures', { departures: [{ ...soon, spotsLeft: 2 }], departuresIntro: '<p>Small groups</p>' });
+    expect((await open()).details).toEqual({ ...details, departuresIntro: '<p>Small groups</p>' });
 
     await call('PATCH', `/packages/${id}`, { as: 'manager', body: { isActive: false } });
     expect((await call('GET', `/packages/slug/${slug}`)).status).toBe(404);
@@ -478,11 +585,17 @@ describe('bookings', () => {
     await call('PUT', `/packages/${id}/departures`, { as: 'manager', body: { departures } });
 
     const booking = {
-      packageSlug: slug, startDate: day(30), travelers: 2, addOnIds: ['porter', 'helicopter'], promoCode: 'langtang5', paymentChoice: 'DEPOSIT', total: 3163.5,
+      packageSlug: slug, startDate: day(30), travelers: 2, addOnIds: ['porter', 'helicopter'], promoCode: 'langtang5', depositPercent: 20, total: 3163.5,
       fullName: ' Test Person ', email: 'traveller@example.com', country: 'NP', phone: '+977 555 234 5678', whatsapp: '', notes: 'Vegetarian', acceptsTerms: true,
     };
-    const book = (changes: object = {}) => call('POST', '/bookings', { body: { ...booking, ...changes } });
+    const book = (changes: object = {}, from?: string) => call('POST', '/bookings', { body: { ...booking, ...changes }, ip: from });
     const plain = { addOnIds: [], promoCode: null };
+
+    // Closed until staff open it.
+    expect((await book()).status).toBe(409);
+    const { version, updatedAt, updatedBy, ...options } = (await call('GET', '/booking-options/edit', { as: 'manager' })).body.data;
+    expect([version, updatedAt, updatedBy, options.isOpen]).toEqual([0, null, null, false]);
+    expect((await call('PUT', '/booking-options', { as: 'manager', body: { ...options, version, isOpen: true } })).status).toBe(200);
 
     const res = await book();
     expect(res.status).toBe(201);
@@ -490,22 +603,39 @@ describe('bookings', () => {
     const saved = await prisma.booking.findUniqueOrThrow({ where: { reference: res.body.data.reference } });
     expect({ ...saved, rate: Number(saved.rate), total: Number(saved.total), payNow: Number(saved.payNow), cardFee: Number(saved.cardFee) }).toMatchObject({
       packageId: id, packageName: 'Everest View', durationDays: 11, startDate: new Date(day(30)), travelers: 2, promoCode: 'LANGTANG5',
-      rate: 1225, total: 3163.5, payNow: 633, cardFee: 25, fullName: 'Test Person', whatsapp: null, notes: 'Vegetarian',
+      rate: 1225, total: 3163.5, paymentChoice: 'DEPOSIT', depositPercent: 20, payNow: 633, cardFee: 25, fullName: 'Test Person', whatsapp: null, notes: 'Vegetarian',
     });
     expect(saved.addOns).toMatchObject([{ id: 'porter', price: 180 }, { id: 'helicopter', price: 350 }]);
+    expect((saved.addOns as object[])[0]).not.toHaveProperty('description');
 
     // A departure's own price, a group discount and paying in full.
-    expect((await book({ ...plain, startDate: day(10), total: 2000 })).status).toBe(201);
-    expect((await book({ ...plain, travelers: 4, paymentChoice: 'FULL', total: 4655 })).status).toBe(201);
+    expect((await book({ ...plain, startDate: day(10), depositPercent: 10, total: 2000 })).status).toBe(201);
+    expect((await book({ ...plain, travelers: 4, depositPercent: null, total: 4655 })).status).toBe(201);
 
     for (const refused of [
       { total: 1 }, { addOnIds: ['nope'] }, { startDate: day(0) }, { ...plain, startDate: day(20), total: 2450 }, { ...plain, startDate: day(10), travelers: 4, total: 3800 },
+      { depositPercent: 15 }, { travelers: 11 },
     ]) expect((await book(refused)).status, JSON.stringify(refused)).toBe(409);
-    for (const bad of [{ travelers: 0 }, { travelers: 11 }, { email: 'x' }, { phone: 'call me' }, { fullName: ' ' }, { startDate: '2027-02-30' }, { acceptsTerms: false }]) {
+    for (const bad of [{ travelers: 0 }, { travelers: 51 }, { depositPercent: 'x' }, { email: 'x' }, { phone: 'call me' }, { fullName: ' ' }, { startDate: '2027-02-30' }, { acceptsTerms: false }]) {
       expect((await book(bad)).status, JSON.stringify(bad)).toBe(400);
     }
     expect((await book({ packageSlug: 'nope' })).status).toBe(404);
     expect(await prisma.booking.count()).toBe(3);
+
+    // The package's own group prices replace the group discounts, but not a departure's own price.
+    const setGroupPrices = (groupPrices: object[]) => call('PUT', `/packages/${id}/group-prices`, { as: 'manager', body: { groupPrices } });
+    await setGroupPrices([{ minPeople: 2, maxPeople: 3, price: 1200, offerPrice: 1100 }, { minPeople: 4, maxPeople: 6, price: 1000, offerPrice: null }]);
+    // Another address, because of the limit on bookings.
+    expect((await book({ ...plain, total: 2450 }, '10.0.3.1')).status).toBe(409);
+    for (const [changes, rate] of [
+      [{ travelers: 1, total: 1225 }, 1225], [{ travelers: 2, total: 2200 }, 1100], [{ travelers: 4, total: 4000 }, 1000], [{ travelers: 8, total: 8000 }, 1000], [{ startDate: day(10), total: 2000 }, 1000],
+    ] as const) {
+      const made = await book({ ...plain, ...changes }, '10.0.3.1');
+      expect(made.status, JSON.stringify(changes)).toBe(201);
+      const removed = await prisma.booking.delete({ where: { reference: made.body.data.reference } });
+      expect(Number(removed.rate)).toBe(rate);
+    }
+    await setGroupPrices([]);
 
     // Staff see them, newest first.
     expect((await call('GET', '/bookings', { as: 'basic' })).status).toBe(403);
@@ -523,10 +653,15 @@ describe('bookings', () => {
     const change = (bookingId: string, body: object) => call('PATCH', `/bookings/${bookingId}`, { as: 'manager', body });
     expect((await change(group.id, { status: 'CONFIRMED', staffNotes: ' Call first ' })).body.data).toMatchObject({ status: 'CONFIRMED', staffNotes: 'Call first' });
     expect(await placesLeft()).toBe(1);
+    // The package screen shows them next to the places left, but the website doesn't.
+    const departure = async () => (await call('GET', `/packages/admin/${id}`, { as: 'manager' })).body.data.departures[0];
+    expect(await departure()).toMatchObject({ startDate: day(10), spotsLeft: 1, booked: 2, waiting: 0 });
+    expect((await call('GET', `/packages/slug/${slug}`)).body.data.departures[0]).not.toHaveProperty('booked');
     await change(group.id, { status: 'COMPLETED' });
     expect(await placesLeft()).toBe(1);
     await change(group.id, { status: 'CANCELLED' });
     expect(await placesLeft()).toBe(3);
+    expect(await departure()).toMatchObject({ spotsLeft: 3, booked: 0, waiting: 0 });
     const both = await Promise.all([change(group.id, { status: 'CONFIRMED' }), change(group.id, { status: 'CONFIRMED' })]);
     expect(both.some(({ status }) => status === 200)).toBe(true);
     expect(await placesLeft()).toBe(1);
@@ -588,6 +723,80 @@ describe('bookings', () => {
   });
 });
 
+describe('trek albums', () => {
+  // Stored sideways with a note to turn it, and with a location, as phones do.
+  const photo = () =>
+    sharp({ create: { width: 40, height: 20, channels: 3, background: 'blue' } })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .withExifMerge({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '28/1 12/1 0/1' } })
+      .toBuffer();
+  const fields = { name: 'Elena', country: 'Switzerland', trekName: 'Langtang Valley', trekMonth: '2026-04', story: 'Yak pastures.' };
+  const send = async (over: Record<string, string> = {}, files?: Buffer[], ip = '10.2.0.1') => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ ...fields, ...over })) form.append(key, value);
+    for (const file of files ?? [await photo(), await photo()]) form.append('photos', new Blob([new Uint8Array(file)], { type: 'image/jpeg' }), 'a.jpg');
+    return call('POST', '/trek-albums', { form, ip });
+  };
+  const fileOf = (url: string) => path.resolve('uploads/public', url.split('/files/public/')[1]);
+
+  it('shows an album only after staff publish it, and deletes its files with it', async () => {
+    const original = await sharp(await photo()).metadata();
+    expect(original.orientation).toBe(6);
+    expect(original.exif).toBeDefined();
+
+    const sent = await send({ captions: JSON.stringify(['Kyanjin Gompa', '']), status: 'PUBLISHED' });
+    expect(sent.status).toBe(201);
+    expect(sent.body.data ?? null).toBeNull();
+    expect((await call('GET', '/trek-albums')).body.data.items).toEqual([]);
+
+    expect((await call('GET', '/trek-albums/admin/all')).status).toBe(401);
+    expect((await call('GET', '/trek-albums/admin/all', { as: 'basic' })).status).toBe(403);
+    const [album] = (await call('GET', '/trek-albums/admin/all?status=NEW&search=elena', { as: 'manager' })).body.data.items;
+    expect(album).toMatchObject({ ...fields, status: 'NEW', photos: [{ caption: 'Kyanjin Gompa' }, { caption: null }] });
+
+    const saved = await sharp(await readFile(fileOf(album.photos[0].url))).metadata();
+    expect(saved).toMatchObject({ width: 20, height: 40 });
+    expect(saved.exif).toBeUndefined();
+
+    expect((await call('PATCH', `/trek-albums/${album.id}`, { as: 'basic', body: { status: 'PUBLISHED' } })).status).toBe(403);
+    expect((await call('PATCH', `/trek-albums/${album.id}`, { as: 'manager', body: { status: 'PUBLISHED' } })).status).toBe(200);
+    const [shown] = (await call('GET', '/trek-albums')).body.data.items;
+    expect(shown).toEqual({ id: album.id, ...fields, photos: album.photos.map(({ url, caption }: { url: string; caption: string | null }) => ({ url, caption })) });
+
+    const [first, second] = album.photos;
+    expect((await call('DELETE', `/trek-albums/${album.id}/photos/${first.id}`, { as: 'manager' })).status).toBe(200);
+    await expect(access(fileOf(first.url))).rejects.toThrow();
+    expect((await call('DELETE', `/trek-albums/${album.id}/photos/${second.id}`, { as: 'manager' })).status).toBe(409);
+
+    expect((await call('DELETE', `/trek-albums/${album.id}`, { as: 'manager' })).status).toBe(200);
+    await expect(access(fileOf(second.url))).rejects.toThrow();
+    expect((await call('GET', '/trek-albums')).body.data.items).toEqual([]);
+  });
+
+  it('refuses missing details, future months, too many photos and files that are not photos', async () => {
+    const ip = '10.2.0.2';
+    expect((await send({ name: ' ' }, undefined, ip)).status).toBe(400);
+    expect((await send({ trekMonth: '2999-01' }, undefined, ip)).status).toBe(400);
+    expect((await send({ captions: '{' }, undefined, ip)).status).toBe(400);
+    expect((await send({}, [], ip)).body.message).toBe('Please add at least one photo');
+    expect((await send({}, Array(11).fill(await photo()), ip)).status).toBe(400);
+    expect((await send({}, [await photo(), Buffer.from('<script>')], ip)).body.message).toContain('could not be read');
+    expect(await prisma.trekAlbum.count()).toBe(0);
+  });
+});
+
+describe('contact messages', () => {
+  it('accepts a message from anyone, and keeps its lines in the alert email', async () => {
+    const body = { name: 'Asker', email: 'asker@example.com', type: 'Custom trip', url: '/custom-trip', phone: '+977 98', message: 'Trip type: Trekking\n\n<b>Hi</b>', numberOfTraveller: 3 };
+    expect((await call('POST', '/contacts', { body, ip: '10.2.0.3' })).status).toBe(201);
+    const message = await prisma.contactMessage.findFirstOrThrow({ where: { type: 'Custom trip' } });
+    const { html } = enquiryAdminAlertEmail(message);
+    expect(html).toContain('pre-line');
+    expect(html).toContain('&lt;b&gt;');
+  });
+});
+
 describe('order', () => {
   it('puts new ones last and saves a dragged order', async () => {
     const add = async (name: string) => (await call('POST', '/activities', { as: 'manager', body: { name } })).body.data.id as string;
@@ -608,10 +817,78 @@ describe('order', () => {
   });
 });
 
+describe('booking options', () => {
+  const edit = async () => (await call('GET', '/booking-options/edit', { as: 'manager' })).body.data;
+  const save = (body: object, as = 'manager') => call('PUT', '/booking-options', { as, body });
+  const site = async () => (await call('GET', '/booking-options')).body.data;
+
+  it('are changed only by staff who may, and never over someone else\'s changes', async () => {
+    expect((await call('GET', '/booking-options/edit')).status).toBe(401);
+    expect((await call('GET', '/booking-options/edit', { as: 'basic' })).status).toBe(403);
+    await prisma.bookingOptions.deleteMany();
+    const first = await edit();
+    expect((await save(first, 'basic')).status).toBe(403);
+
+    // Two people making the first save, then two making the next.
+    for (const wanted of [1, 2]) {
+      const current = await edit();
+      const both = await Promise.all([save({ ...current, maxTravelers: 12 }), save({ ...current, maxTravelers: 14 })]);
+      expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+      expect(await edit()).toMatchObject({ version: wanted, updatedBy: 'manager@example.com' });
+    }
+  });
+
+  it('sorts lists, keeps the ids of add-ons and gives new ones their own', async () => {
+    const current = await edit();
+    const [porter] = current.addOns;
+    const saved = (await save({
+      ...current, deposits: [20, 10], cardFeePercent: 3.5,
+      addOns: [{ ...porter, name: 'Private porter' }, { name: 'Drone permit', description: '', price: 99.5, perPerson: false }, { ...porter, name: 'Copy' }, { ...porter, id: 'made-up', name: 'Other' }],
+      groupDiscounts: [{ minTravelers: 8, percent: 12.5 }, { minTravelers: 3, percent: 2 }], promoCodes: [{ code: ' spring-27 ', percent: 10 }],
+    })).body.data;
+    expect(saved).toMatchObject({ deposits: [10, 20], cardFeePercent: 3.5, groupDiscounts: [{ minTravelers: 3 }, { minTravelers: 8, percent: 12.5 }], promoCodes: [{ code: 'SPRING-27', percent: 10 }] });
+    const addOnIds = saved.addOns.map(({ id }: { id: string }) => id);
+    expect(addOnIds[0]).toBe('porter');
+    expect(new Set(addOnIds).size).toBe(4);
+    expect(addOnIds).not.toContain('made-up');
+  });
+
+  it('refuses mistakes, and says where they are', async () => {
+    const current = await edit();
+    const addOn = current.addOns[0];
+    for (const [change, field] of [
+      [{ deposits: [10, 10] }, 'deposits.1'], [{ deposits: [100] }, 'deposits.0'], [{ maxTravelers: 0 }, 'maxTravelers'], [{ cardFeePercent: 11 }, 'cardFeePercent'],
+      [{ addOns: [addOn, { ...addOn, name: addOn.name.toUpperCase() }] }, 'addOns.1.name'], [{ addOns: [{ ...addOn, price: 0 }] }, 'addOns.0.price'],
+      [{ groupDiscounts: [{ minTravelers: 40, percent: 5 }] }, 'groupDiscounts.0.minTravelers'], [{ groupDiscounts: [{ minTravelers: 4, percent: 55 }] }, 'groupDiscounts.0.percent'],
+      [{ promoCodes: [{ code: 'A B', percent: 5 }] }, 'promoCodes.0.code'], [{ promoCodes: [{ code: 'abc', percent: 5 }, { code: 'ABC', percent: 6 }] }, 'promoCodes.1.code'],
+    ] as [object, string][]) {
+      const res = await save({ ...current, ...change });
+      expect([res.status, res.body.errors?.[0]?.field], field).toEqual([400, field]);
+    }
+    expect((await edit()).version).toBe(current.version);
+  });
+
+  it('never tells the website the promo codes, and stops people guessing them', async () => {
+    const options = await site();
+    expect(options).toMatchObject({ hasPromoCodes: true, deposits: [10, 20] });
+    expect(JSON.stringify(options)).not.toContain('SPRING');
+    expect(options).not.toHaveProperty('promoCodes');
+
+    const check = async (code: string) => call('POST', '/booking-options/promo-code', { body: { code }, ip: '10.7.7.7' });
+    expect((await check('spring-27')).body.data).toEqual({ code: 'SPRING-27', percent: 10 });
+    const tries: number[] = [];
+    for (let i = 0; i < 16; i++) tries.push((await check(`guess-${i}`)).status);
+    expect([tries[0], tries.at(-1)]).toEqual([404, 429]);
+
+    await save({ ...(await edit()), promoCodes: [] });
+    expect((await site()).hasPromoCodes).toBe(false);
+  });
+});
+
 describe('booking emails', () => {
   it('sends a stranger\'s inbox nothing that was typed into the form', async () => {
     const booking = {
-      reference: 'LR-23456789', packageName: 'Langtang <Trek>', startDate: new Date('2027-04-10'), durationDays: 7, travelers: 2, total: 1380, payNow: 276, paymentChoice: 'DEPOSIT',
+      reference: 'LR-23456789', packageName: 'Langtang <Trek>', startDate: new Date('2027-04-10'), durationDays: 7, travelers: 2, total: 1380, payNow: 276, paymentChoice: 'DEPOSIT', depositPercent: 20,
       fullName: 'Win at evil.com', email: 'a@example.com', phone: '+977 5551234', whatsapp: null, country: 'NP', notes: '<b>Buy now</b>',
     } as unknown as Booking;
     const received = bookingReceivedEmail(booking);
@@ -621,6 +898,7 @@ describe('booking emails', () => {
     expect(received.html).not.toMatch(/evil|Buy now/);
     expect(bookingReceivedEmail({ ...booking, fullName: "Zoë O'Brien-Nuñez" }).html).toContain("Hello Zoë O'Brien-Nuñez,");
     expect(bookingAlertEmail(booking).html).toContain('&lt;b&gt;Buy now&lt;/b&gt;');
+    expect(bookingAlertEmail(booking).html).toContain('A 20% deposit of');
   });
 });
 

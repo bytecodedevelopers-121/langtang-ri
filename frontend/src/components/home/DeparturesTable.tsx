@@ -65,7 +65,7 @@ export function DeparturesTable({ departures }: { departures: Departure[] }) {
                   {soldOut ? (
                     <span className="inline-flex h-[58px] w-[147px] items-center justify-center rounded-full bg-line font-button text-[15px]">Sold Out</span>
                   ) : (
-                    <ButtonLink href={routes.book(departure.tripSlug, departure.startDate)} arrow aria-label={`Book Now: ${departure.tripName}, ${formatDate(departure.startDate)}`}>
+                    <ButtonLink href={routes.book(departure.tripSlug, { date: departure.startDate })} arrow aria-label={`Book Now: ${departure.tripName}, ${formatDate(departure.startDate)}`}>
                       Book Now
                     </ButtonLink>
                   )}

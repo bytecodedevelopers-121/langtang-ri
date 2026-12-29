@@ -65,7 +65,7 @@ export default async function ArticlePage(props: ArticlePageProps) {
                 <Image src={banner} alt="" fill preload sizes="(min-width: 1024px) 977px, 100vw" className="object-cover" />
               </div>
             )}
-            {/* Cleaned in features/blogs/lib/article-html.ts. */}
+            {/* Cleaned in lib/content/article-html.ts. */}
             <div className="article" dangerouslySetInnerHTML={{ __html: html }} />
           </div>
         </article>

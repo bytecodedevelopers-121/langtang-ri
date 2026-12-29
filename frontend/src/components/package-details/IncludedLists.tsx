@@ -1,4 +1,5 @@
 import { Check, Minus } from "lucide-react";
+import { RichTextItem } from "@/components/ui/RichText";
 import { cn } from "@/lib/utils";
 
 export function IncludedLists({ included, excluded }: { included: string[]; excluded: string[] }) {
@@ -13,7 +14,7 @@ export function IncludedLists({ included, excluded }: { included: string[]; excl
           <h2 className="font-serif text-2xl font-semibold text-ink">{title}</h2>
           <ul className="mt-4 space-y-2 text-sm leading-6">
             {items.map((item) => (
-              <li key={item} className="flex gap-2.5"><Icon aria-hidden="true" strokeWidth={1.75} className={cn("mt-1 size-4 shrink-0", iconColor)} />{item}</li>
+              <li key={item} className="flex gap-2.5"><Icon aria-hidden="true" strokeWidth={1.75} className={cn("mt-1 size-4 shrink-0", iconColor)} /><RichTextItem html={item} /></li>
             ))}
           </ul>
         </section>

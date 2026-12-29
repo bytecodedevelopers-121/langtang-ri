@@ -95,9 +95,11 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
       startDate: toDate(first + after * DAY),
       endDate: toDate(first + (after + days - 1) * DAY),
       price,
+      hasOwnPrice: false,
       spotsLeft: index === 2 ? 0 : 8,
     })),
-    mapImage: "/images/package-details/sample-map.webp",
+    groupPrices: [],
+    tripMaps: [{ title: "Sample trip map", imageUrl: "/images/package-details/sample-map.webp", description: "A placeholder until the real map is added." }],
     information: [
       {
         title: "Best Time",

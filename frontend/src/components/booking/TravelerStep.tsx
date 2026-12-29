@@ -1,15 +1,14 @@
 import { useState } from "react";
 import type { Country } from "@/features/bookings/data/countries";
 import { BookingStep } from "./BookingStep";
-import { Field, SelectInput, TextArea, TextInput } from "./fields";
+import { PhoneInput } from "@/components/forms/PhoneInput";
+import { Field, SelectInput, TextArea, TextInput } from "@/components/forms/fields";
 
-export function TravelerStep({ countries }: { countries: Country[] }) {
-  // Follows the nationality until the phone code is chosen by hand.
+export function TravelerStep({ number, countries }: { number: number; countries: Country[] }) {
   const [country, setCountry] = useState("");
-  const [dialCountry, setDialCountry] = useState<string>();
 
   return (
-    <BookingStep number={3} title="Lead Traveler Details" description="Primary contact for permits, flight tickets, and trip confirmation">
+    <BookingStep number={number} title="Lead Traveler Details" description="Primary contact for permits, flight tickets, and trip confirmation">
       <div className="grid gap-4 pt-1 sm:grid-cols-2">
         <Field label="Full Name (as per Passport)" htmlFor="full-name" required>
           <TextInput id="full-name" name="fullName" required maxLength={150} autoComplete="name" placeholder="e.g. Sarah Jenkins" />
@@ -24,13 +23,7 @@ export function TravelerStep({ countries }: { countries: Country[] }) {
           </SelectInput>
         </Field>
         <Field label="Phone Number" htmlFor="phone" required>
-          <div className="flex gap-2">
-            <SelectInput aria-label="Phone country code" name="phoneCountry" required value={dialCountry ?? country} onChange={(event) => setDialCountry(event.target.value)} className="w-[112px] shrink-0">
-              <option value="">Code</option>
-              {countries.map(({ code, dialCode }) => <option key={code} value={code}>+{dialCode} ({code})</option>)}
-            </SelectInput>
-            <TextInput id="phone" name="phone" type="tel" required minLength={5} maxLength={20} pattern="[0-9 \(\)\-]+" title="Digits, spaces, brackets and dashes only" autoComplete="tel-national" placeholder="555 234 5678" className="min-w-0" />
-          </div>
+          <PhoneInput id="phone" countries={countries} country={country} />
         </Field>
         <Field label="WhatsApp Number (for quick arrival coordination)" htmlFor="whatsapp" className="sm:col-span-2">
           <TextInput id="whatsapp" name="whatsapp" type="tel" maxLength={25} placeholder="+1 555 234 5678" />

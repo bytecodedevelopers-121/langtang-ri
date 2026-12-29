@@ -1,5 +1,5 @@
 import type { BookingPayment, Prisma } from '@prisma/client';
-import type { AddOn } from './booking-options';
+import type { AddOn } from '../booking-options/types';
 
 const toCents = (amount: Prisma.Decimal | number) => Math.round(Number(amount) * 100);
 const fromCents = (cents: number) => cents / 100;

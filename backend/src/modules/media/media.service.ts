@@ -55,21 +55,18 @@ export class MediaService {
       });
     }
 
-    const diskFilename = `${randomUUID()}.jpg`;
-    const storagePath = `${folderPath}/${diskFilename}`;
-
-    const { path: savedPath, width, height } = await this.filesService.savePublicImage(
+    const { path: savedPath, width, height, mime } = await this.filesService.savePublicImage(
       buffer,
-      storagePath,
+      `${folderPath}/${randomUUID()}`,
       'contentImage',
     );
     const extension = savedPath.split('.').pop() ?? null;
 
     return this.repository.create({
-      fullName: originalFilename || diskFilename,
+      fullName: originalFilename || savedPath,
       fullPath: savedPath,
       altText: altText ?? null,
-      mime: 'image/jpeg',
+      mime,
       extension,
       width,
       height,

@@ -123,11 +123,49 @@ test("opens the menu on a phone and closes it after choosing a link", async ({ p
 });
 
 test("pages that are not built yet show a clear message and a 404", async ({ page }) => {
-  const response = await page.goto("/contact");
+  const response = await page.goto("/search");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("This trail isn’t open yet");
 });
 
 test("refuses cache refreshes without the secret", async ({ request }) => {
   expect((await request.post("/api/revalidate", { data: { tags: ["blogs"] } })).status()).toBe(401);
+});
+
+test("clouds part when the closing banner is reached, and stay away", async ({ page }) => {
+  await page.goto("/");
+  const banner = page.locator("[data-clouds]");
+  await expect(banner).toHaveAttribute("data-clouds", "covered");
+  const heading = page.getByRole("heading", { name: "Your Route Is Waiting To Be Stamped." });
+  await heading.scrollIntoViewIfNeeded();
+  await banner.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(banner).toHaveAttribute("data-clouds", "parting");
+  await expect(heading.locator("..")).toHaveCSS("opacity", "1");
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(banner).toHaveAttribute("data-clouds", "parting");
+  await banner.getByRole("link", { name: "View All Packages" }).click();
+  await expect(page).toHaveURL("/packages");
+  // The banner belongs to the home page only.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+});
+
+test("the closing banner has no clouds over it with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("[data-clouds]")).toHaveAttribute("data-clouds", "clear");
+});
+
+test("drafts stay private, and only the admin may show this site in a frame", async ({ page, request }) => {
+  // The last one is 401 when an API is running, and 502 when none is.
+  for (const [address, statuses] of [["/api/preview", [400]], ["/api/preview?page=//evil.test&token=x", [400]], ["/api/preview?page=home&token=x", [401, 502]]] as [string, number[]][]) {
+    const response = await request.get(address, { maxRedirects: 0 });
+    expect(statuses, address).toContain(response.status());
+    expect(response.headers()["set-cookie"]).toBeUndefined();
+  }
+  expect((await request.get("/")).headers()["content-security-policy"]).toBe("frame-ancestors 'self' http://localhost:5173");
+  await page.goto("/");
+  await expect(page.locator("[data-cms-section]")).toHaveCount(0);
+  await expect(page.getByText("Leave preview")).toHaveCount(0);
 });

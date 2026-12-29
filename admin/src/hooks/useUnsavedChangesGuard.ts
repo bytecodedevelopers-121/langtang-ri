@@ -1,16 +1,24 @@
-import { useEffect, useId } from "react";
+import { createContext, useContext, useEffect, useId } from "react";
 import { useBlocker } from "react-router-dom";
 import { hasUnsavedChanges, setFormDirty } from "@/lib/unsavedChanges";
 
 const MESSAGE = "You have unsaved changes. If you leave, they will be lost.";
 
+/** For a part of a page that wants to know about the form inside it, such as a tab. */
+export const UnsavedChangesContext = createContext<((isUnsaved: boolean) => void) | null>(null);
+
 /** Tells `useUnsavedChangesPrompt` that this form would lose something. Any number of forms can be on one page. */
 export function useUnsavedChangesGuard(isDirty: boolean) {
   const id = useId();
+  const report = useContext(UnsavedChangesContext);
   useEffect(() => {
     setFormDirty(id, isDirty);
-    return () => setFormDirty(id, false);
-  }, [id, isDirty]);
+    report?.(isDirty);
+    return () => {
+      setFormDirty(id, false);
+      report?.(false);
+    };
+  }, [id, isDirty, report]);
 }
 
 /**

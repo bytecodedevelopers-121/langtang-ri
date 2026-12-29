@@ -1,6 +1,8 @@
 import { UserRound } from "lucide-react";
 import Image from "next/image";
+import { RichText } from "@/components/ui/RichText";
 import type { TeamMember } from "@/features/team/types/team-member.types";
+import { toRichHtml } from "@/lib/content/rich-text";
 
 /** Grows with the bio, so long ones are never cut off. */
 export function TeamMemberCard({ member }: { member: TeamMember }) {
@@ -18,7 +20,7 @@ export function TeamMemberCard({ member }: { member: TeamMember }) {
         <h2 className="mt-5 font-bold break-words text-ink">{name}</h2>
         <p className="mt-2 px-4 text-sm leading-6 break-words text-body/80">{position}</p>
       </div>
-      {bio && <p className="min-w-0 px-2 text-sm leading-6 break-words whitespace-pre-line text-body/80 sm:px-0">{bio}</p>}
+      <RichText html={toRichHtml(bio)} className="min-w-0 px-2 text-sm leading-6 text-body/80 sm:px-0" />
     </li>
   );
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TravelSeason } from '@prisma/client';
+import { richText } from '../../../common/dto/rich-text';
 import { MAP_REGIONS } from '../map-regions';
 
 /** The pin on the home page's map. The limits are the edges of Nepal. */
@@ -9,7 +10,8 @@ const MapLocationDto = z.object({
   longitude: z.number().min(80).max(88.3),
 });
 
-export const CreatePackageDto = z.object({
+/** What a package has besides its details, route and dates. */
+export const PackageBasicsDto = z.object({
   name: z.string().trim().min(1).max(150),
   imageUrl: z.url({ protocol: /^https?$/ }).max(2000).nullable().optional(),
   // US dollars, per person.
@@ -28,4 +30,13 @@ export const CreatePackageDto = z.object({
   isActive: z.boolean().optional(),
 });
 
+export const CreatePackageDto = PackageBasicsDto.extend({
+  /** The first of its details, so that a new package can start with a description. */
+  overview: richText(5000).optional(),
+});
+
 export type CreatePackageDtoType = z.infer<typeof CreatePackageDto>;
+
+export const DuplicatePackageDto = PackageBasicsDto.pick({ name: true });
+
+export type DuplicatePackageDtoType = z.infer<typeof DuplicatePackageDto>;

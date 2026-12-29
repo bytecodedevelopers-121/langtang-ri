@@ -3,10 +3,10 @@ import { Prisma, type Booking } from '@prisma/client';
 import { BookingRepository, type BookingWithDetails } from './booking.repository';
 import { renderInvoicePdf } from './booking-invoice.pdf';
 import { chargeLines, invoiceNumber, METHOD_LABELS, paymentState } from './booking-ledger';
-import { bookingOptions } from './booking-options';
 import { quoteBooking } from './booking-quote';
 import { bookingAlertEmail, bookingReceivedEmail } from './booking.mail';
 import { CreateBookingDtoType, CreateInvoiceDtoType, GetBookingsDtoType, RecordPaymentDtoType, UpdateBookingDtoType } from './dto';
+import { BookingOptionsService } from '../booking-options/booking-options.service';
 import { PackageService } from '../package/package.service';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -67,11 +67,15 @@ export class BookingService {
   constructor(
     private repository: BookingRepository,
     private packages: PackageService,
+    private bookingOptions: BookingOptionsService,
   ) {}
 
   /** Saves the booking and emails the traveller and staff. Takes no payment, and no places until staff confirm it. */
   async create(dto: CreateBookingDtoType) {
-    const { packageSlug, startDate, travelers, addOnIds, paymentChoice, fullName, email, country, phone, whatsapp, notes } = dto;
+    const { packageSlug, startDate, travelers, addOnIds, depositPercent, fullName, email, country, phone, whatsapp, notes } = dto;
+    const options = await this.bookingOptions.current();
+    if (!options.isOpen) throw new ApiError(409, 'We are not taking bookings on the website at the moment. Please contact us instead.');
+    if (travelers > options.maxTravelers) throw new ApiError(409, `For more than ${options.maxTravelers} travelers, please contact us.`);
     if (startDate <= new Date().toISOString().slice(0, 10)) throw new ApiError(409, 'Please choose a start date after today.');
 
     const trip = await this.packages.findBySlugPublic(packageSlug);
@@ -85,9 +89,23 @@ export class BookingService {
       );
     }
 
-    const addOns = bookingOptions.addOns.filter(({ id }) => addOnIds.includes(id));
-    const promo = bookingOptions.promoCodes.find(({ code }) => code === dto.promoCode?.toUpperCase());
-    const quote = quoteBooking({ price: departure?.price ?? trip.price, travelers, addOns, promoPercent: promo?.percent ?? 0, paymentChoice });
+    const addOns = options.addOns
+      .filter(({ id }) => addOnIds.includes(id))
+      .map(({ id, name, price, perPerson }) => ({ id, name, price, perPerson }));
+    const promo = options.promoCodes.find(({ code }) => code === dto.promoCode?.toUpperCase());
+    const quote = quoteBooking({
+      price: departure?.price ?? trip.price,
+      groupPrices: departure?.hasOwnPrice ? [] : trip.groupPrices,
+      travelers,
+      groupDiscounts: options.groupDiscounts,
+      addOns,
+      promoPercent: promo?.percent ?? 0,
+      depositPercent,
+      cardFeePercent: options.cardFeePercent,
+    });
+    if (depositPercent !== null && !options.deposits.includes(depositPercent)) {
+      throw new ApiError(409, 'The ways to pay have changed. Please refresh the page to see them.');
+    }
     if (addOns.length !== addOnIds.length || quote.total !== dto.total) {
       throw new ApiError(409, 'The price of this trip has changed. Please refresh the page to see the new price.');
     }
@@ -102,7 +120,8 @@ export class BookingService {
       travelers,
       addOns,
       promoCode: promo?.code ?? null,
-      paymentChoice,
+      paymentChoice: depositPercent === null ? 'FULL' : 'DEPOSIT',
+      depositPercent,
       ...quote,
       fullName,
       email,

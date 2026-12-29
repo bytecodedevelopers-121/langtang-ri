@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { ImageIcon, FolderOpen, Link2 } from "lucide-react";
-import { ToolbarDropdown, ToolbarMenuItem } from "../toolbar-ui";
+import { onEnter, ToolbarDropdown, ToolbarMenuItem } from "../toolbar-ui";
 import { Button } from "@/components/ui/Button";
 import { MediaPickerModal } from "@/components/media/MediaPickerModal";
 import { getPublicUrl } from "@/lib/storage";
@@ -20,6 +20,16 @@ export function ImageMenu({ editor, disabled }: { editor: Editor; disabled?: boo
   const handleSelectMedia = (media: Media) => {
     insertImage(getPublicUrl(media.fullPath), media.altText ?? "");
     setPickerOpen(false);
+  };
+
+  // Not a <form>: the editor is inside the page's own form, which would be saved as well.
+  const insertFromUrl = (close: () => void) => {
+    if (!url.trim()) return;
+    insertImage(url.trim(), alt.trim());
+    setUrl("");
+    setAlt("");
+    setUrlFormOpen(false);
+    close();
   };
 
   return (
@@ -47,23 +57,13 @@ export function ImageMenu({ editor, disabled }: { editor: Editor; disabled?: boo
                 </span>
               </ToolbarMenuItem>
             ) : (
-              <form
-                className="space-y-2 border-t border-gray-100 p-2 pt-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!url.trim()) return;
-                  insertImage(url.trim(), alt.trim());
-                  setUrl("");
-                  setAlt("");
-                  setUrlFormOpen(false);
-                  close();
-                }}
-              >
+              <div className="space-y-2 border-t border-gray-100 p-2 pt-2">
                 <input
                   autoFocus
                   type="text"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
+                  onKeyDown={(e) => onEnter(e, () => insertFromUrl(close))}
                   placeholder="https://example.com/image.jpg"
                   className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-indigo-500"
                 />
@@ -71,15 +71,16 @@ export function ImageMenu({ editor, disabled }: { editor: Editor; disabled?: boo
                   type="text"
                   value={alt}
                   onChange={(e) => setAlt(e.target.value)}
+                  onKeyDown={(e) => onEnter(e, () => insertFromUrl(close))}
                   placeholder="Alt text (optional)"
                   className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-indigo-500"
                 />
                 <div className="flex justify-end">
-                  <Button type="submit" size="sm">
+                  <Button size="sm" onClick={() => insertFromUrl(close)}>
                     Insert
                   </Button>
                 </div>
-              </form>
+              </div>
             )}
           </div>
         )}

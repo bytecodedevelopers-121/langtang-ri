@@ -3,7 +3,7 @@ import { api, listOf, mockApi } from "./mock-api";
 
 const booking = {
   id: "b1", reference: "LR-7K2MQX9P", packageName: "Langtang Trek", durationDays: 7, startDate: "2027-04-10", isGroupDate: true, travelers: 2,
-  total: 1380, amountPaid: 0, balance: 1380, paymentState: "unpaid", paymentChoice: "DEPOSIT", payNow: 276, fullName: "Test Person", email: "test@example.com", country: "NP",
+  total: 1380, amountPaid: 0, balance: 1380, paymentState: "unpaid", paymentChoice: "DEPOSIT", depositPercent: 20, payNow: 276, fullName: "Test Person", email: "test@example.com", country: "NP",
   phone: "+977 555 234 5678", whatsapp: null, notes: "Vegetarian", status: "NEW", placesHeld: 0, staffNotes: null, createdAt: "2026-12-28T06:00:00.000Z",
   package: { id: "p1", slug: "langtang", name: "Langtang Trek" }, charges: [{ label: "Langtang Trek (2 travellers)", amount: 1380 }], payments: [] as object[], invoice: null as object | null,
 };

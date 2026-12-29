@@ -48,7 +48,24 @@ export interface PackageDeparture {
   startDate: string;
   endDate: string;
   price: number;
+  /** False when `price` is just the package's. An own price is used instead of the group prices. */
+  hasOwnPrice: boolean;
   spotsLeft: number;
+}
+
+/** What each person pays in a group of this size. */
+export interface GroupPrice {
+  minPeople: number;
+  maxPeople: number;
+  price: number;
+  /** Used instead of `price` while there is one. */
+  offerPrice: number | null;
+}
+
+export interface TripMap {
+  title: string;
+  imageUrl: string;
+  description: string;
 }
 
 export interface InformationTopic {
@@ -57,7 +74,7 @@ export interface InformationTopic {
   points: string[];
 }
 
-/** Everything on a package's own page that isn't on its card. Empty parts are left out of the page. */
+/** Everything on a package's own page that isn't on its card. Empty parts are left out of the page. The overview, intros, descriptions and topic texts are HTML. */
 export interface PackageDetails {
   maxAltitude: number | null;
   grade: string;
@@ -73,6 +90,8 @@ export interface PackageDetails {
   excluded: string[];
   departuresIntro: string;
   departures: PackageDeparture[];
-  mapImage: string | null;
+  /** Smallest group first. Empty when everyone pays the package's price. */
+  groupPrices: GroupPrice[];
+  tripMaps: TripMap[];
   information: InformationTopic[];
 }

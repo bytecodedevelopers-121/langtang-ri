@@ -101,7 +101,7 @@ export function RoleForm({ defaultValues, onSubmit, isLoading, submitLabel }: Ro
               {groups.map(([subject, perms]) => (
                 <div key={subject}>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{subject}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{subject.replaceAll("-", " ")}</p>
                     <Checkbox
                       label="Select All"
                       checked={perms.every((p) => selectedIds.has(p.id))}

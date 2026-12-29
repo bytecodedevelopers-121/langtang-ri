@@ -21,7 +21,7 @@ export function UpcomingDepartures() {
       seeAll={PATHS.BOOKINGS}
       query={query}
       items={query.data?.data}
-      emptyMessage="Nothing coming up. Add dates to a package in its Dates tab."
+      emptyMessage="Nothing coming up. Add departures to a package in its Departures tab."
     >
       {(departure) => (
         <DashboardRow

@@ -13,6 +13,7 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { routes } from "@/config/routes";
 import { getPackage, getPackageDetails, getRelatedPackages } from "@/features/packages/api/get-package-details";
 import { getPackages } from "@/features/packages/api/get-packages";
+import { getPackageReviews } from "@/features/testimonials/api/get-testimonials";
 
 type PackagePageProps = PageProps<"/packages/[slug]">;
 
@@ -35,7 +36,7 @@ export async function generateMetadata(props: PackagePageProps): Promise<Metadat
 
 export default async function PackagePage(props: PackagePageProps) {
   const item = await findPackage(props);
-  const [details, related] = await Promise.all([getPackageDetails(item), getRelatedPackages(item)]);
+  const [details, related, reviews] = await Promise.all([getPackageDetails(item), getRelatedPackages(item), getPackageReviews(item.slug)]);
   const title = `${item.name} – ${item.days} ${item.days === 1 ? "Day" : "Days"}`;
 
   return (
@@ -67,8 +68,8 @@ export default async function PackagePage(props: PackagePageProps) {
         <div className="mt-7"><PackageFacts item={item} details={details} /></div>
 
         <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-[minmax(0,866fr)_minmax(0,400fr)] lg:gap-[54px]">
-          <aside aria-label="Price" className="lg:order-2 print:hidden"><PriceCard item={item} departures={details?.departures ?? []} /></aside>
-          {details && <PackageBody item={item} details={details} />}
+          <aside aria-label="Price" className="lg:order-2 print:hidden"><PriceCard item={item} departures={details?.departures ?? []} groupPrices={details?.groupPrices ?? []} /></aside>
+          {details && <PackageBody item={item} details={details} reviews={reviews} />}
         </div>
       </Container>
 

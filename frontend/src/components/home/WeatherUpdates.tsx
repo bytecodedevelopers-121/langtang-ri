@@ -1,6 +1,7 @@
 import { Cloud, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Moon, Sun, type LucideIcon } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import type { HomeSections } from "@/features/site-pages/types/home.types";
 import { getWeather } from "@/features/weather/api/get-weather";
 import type { PlaceWeather, WeatherKind } from "@/features/weather/types/weather.types";
 
@@ -20,7 +21,7 @@ function iconFor({ kind, isDay }: PlaceWeather): LucideIcon {
   return icons[kind];
 }
 
-export async function WeatherUpdates() {
+export async function WeatherUpdates({ heading }: HomeSections["weather"]) {
   const places = await getWeather();
   if (places.length === 0) return null;
 
@@ -34,7 +35,7 @@ export async function WeatherUpdates() {
   return (
     <section id="weather" className="bg-linear-to-b from-white to-blush pt-10 pb-9">
       <Container>
-        <SectionHeading title="Weather Updates" />
+        <SectionHeading title={heading} />
         <ul tabIndex={0} aria-label="Current weather by place" className="scrollbar-none mt-11 flex snap-x gap-6 overflow-x-auto xl:grid xl:grid-cols-8">
           {places.map((weather) => {
             const Icon = iconFor(weather);

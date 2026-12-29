@@ -27,6 +27,10 @@ model User {
   updatedAt   DateTime  @updatedAt
 
   recordedPayments BookingPayment[]
+  editedPages      SitePage[]         @relation("SitePageEditor")
+  editedOptions    BookingOptions[]
+  publishedPages   SitePage[]         @relation("SitePagePublisher")
+  pageRevisions    SitePageRevision[]
 
   @@map("users")
 }
@@ -317,6 +321,65 @@ model Page {
   @@map("pages")
 }
 
+// ==================== Website pages edited section by section ====================
+
+/// A designed page of the website, such as the home page. Its text starts out in modules/site-page/content.
+model SitePage {
+  key       String @id // "home"
+  draft     Json // what staff are working on
+  published Json? // what visitors see; null until the first publish
+  version   Int    @default(1) // goes up with every write, so that two editors can't overwrite each other
+
+  updatedAt     DateTime  @updatedAt
+  updatedById   String?
+  updatedBy     User?     @relation("SitePageEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedAt   DateTime?
+  publishedById String?
+  publishedBy   User?     @relation("SitePagePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  revisions SitePageRevision[]
+
+  @@map("site_pages")
+}
+
+/// One per publish.
+model SitePageRevision {
+  id          String   @id @default(cuid())
+  pageKey     String
+  page        SitePage @relation(fields: [pageKey], references: [key], onDelete: Cascade)
+  content     Json
+  note        String?
+  createdAt   DateTime @default(now())
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([pageKey, createdAt])
+  @@map("site_page_revisions")
+}
+
+enum CacheRefreshStatus {
+  PENDING
+  CONFIRMING // done, and repeated once a little later
+  DONE
+  FAILED
+}
+
+/// Pages of the website that must be rebuilt after an edit. Kept until the website confirms.
+model CacheRefresh {
+  id            String             @id @default(cuid())
+  tags          String[]
+  paths         String[]
+  status        CacheRefreshStatus @default(PENDING)
+  attempts      Int                @default(0)
+  nextAttemptAt DateTime           @default(now())
+  lastError     String?
+  createdAt     DateTime           @default(now())
+  finishedAt    DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@map("cache_refreshes")
+}
+
 // ==================== Blog ====================
 
 model Tag {
@@ -390,6 +453,49 @@ model ContactMessage {
   @@map("contact_messages")
 }
 
+// ==================== Trek albums (sent in by travellers) ====================
+
+enum TrekAlbumStatus {
+  NEW
+  PUBLISHED
+  HIDDEN
+}
+
+model TrekAlbum {
+  id        String          @id @default(cuid())
+  name      String
+  country   String?
+  trekName  String
+  trekMonth DateTime?       @db.Date /// The first day of the month.
+  story     String          @db.Text
+  status    TrekAlbumStatus @default(NEW)
+  ipAddress String?
+
+  photos TrekAlbumPhoto[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@map("trek_albums")
+}
+
+/// Kept out of the Media library: visitors send these, and deleting the album deletes the files.
+model TrekAlbumPhoto {
+  id        String  @id @default(cuid())
+  path      String
+  width     Int
+  height    Int
+  caption   String?
+  sortOrder Int
+
+  albumId String
+  album   TrekAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@index([albumId, sortOrder])
+  @@map("trek_album_photos")
+}
+
 // ==================== Company documents ====================
 
 enum CompanyDocumentType {
@@ -444,10 +550,15 @@ model Testimonial {
   sortOrder Int     @default(0)
   isActive  Boolean @default(true)
 
+  /// The trip it is about. Empty when it is about the company, or once that package is deleted.
+  packageId String?
+  package   Package? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
+  @@index([packageId])
   @@map("testimonials")
 }
 
@@ -512,9 +623,13 @@ model Package {
   isActive     Boolean        @default(true)
 
   /// Overview, itinerary and so on. Its shape is PackageDetailsDto.
-  details Json?
+  details     Json?
   /// The stops on the route map. Its shape is PackageRouteDto.
-  route   Json?
+  route       Json?
+  /// [{ minPeople, maxPeople, price, offerPrice }], smallest group first. Empty: everyone pays `price`.
+  groupPrices Json  @default("[]")
+  /// [{ title, imageUrl, description }]
+  tripMaps    Json  @default("[]")
 
   /// The pin on the home page's map of Nepal. All three are set, or none (checked by the database too).
   /// The region is one of MAP_REGIONS in modules/package/map-regions.ts.
@@ -522,8 +637,9 @@ model Package {
   mapLatitude  Float?
   mapLongitude Float?
 
-  departures PackageDeparture[]
-  bookings   Booking[]
+  departures   PackageDeparture[]
+  bookings     Booking[]
+  testimonials Testimonial[]
 
   destinationId String
   destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
@@ -577,6 +693,29 @@ enum PaymentMethod {
 }
 
 /// A booking made on the website. Names and prices are copied in, so later edits to the package don't change it.
+/// What a booking can include and cost. One row, made by the first save; until then the API uses its own defaults.
+model BookingOptions {
+  id             Int      @id @default(1)
+  /// Whether the website takes bookings.
+  isOpen         Boolean  @default(false)
+  maxTravelers   Int
+  /// Percentages a traveller can choose from, lowest first. Paying in full is always possible.
+  deposits       Int[]
+  cardFeePercent Decimal  @db.Decimal(4, 2)
+  /// [{ id, name, description, price, perPerson }]
+  addOns         Json
+  /// [{ minTravelers, percent }], smallest group first
+  groupDiscounts Json
+  /// [{ code, percent }]
+  promoCodes     Json
+  version        Int      @default(1) // goes up with every save, so that two people can't overwrite each other
+  updatedAt      DateTime @updatedAt
+  updatedById    String?
+  updatedBy      User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("booking_options")
+}
+
 model Booking {
   id        String @id @default(cuid())
   /// What the traveller quotes, e.g. LR-7K2MQX9P.
@@ -593,12 +732,14 @@ model Booking {
   promoCode    String?
 
   /// All in US dollars. The rate is per person, after any group discount.
-  rate          Decimal              @db.Decimal(10, 2)
-  total         Decimal              @db.Decimal(10, 2)
-  paymentChoice BookingPaymentChoice
+  rate           Decimal              @db.Decimal(10, 2)
+  total          Decimal              @db.Decimal(10, 2)
+  paymentChoice  BookingPaymentChoice
+  /// The percentage chosen, for a deposit. Bookings from before travellers could choose have none.
+  depositPercent Int?
   /// The deposit or the full total, without the card fee.
-  payNow        Decimal              @db.Decimal(10, 2)
-  cardFee       Decimal              @db.Decimal(10, 2)
+  payNow         Decimal              @db.Decimal(10, 2)
+  cardFee        Decimal              @db.Decimal(10, 2)
 
   fullName String
   email    String

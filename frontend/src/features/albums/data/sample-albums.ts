@@ -1,6 +1,7 @@
 import type { TrekAlbum } from "../types/album.types";
 
-const img = (name: string) => `/images/home/${name}.webp`;
+const file = (name: string) => `/images/home/${name}.webp`;
+const img = (name: string) => ({ src: file(name) });
 const [everest, annapurna, amaDablam] = [img("album-0"), img("album-4"), img("album-8")];
 const extras = [img("trek-suspension-bridge"), img("trek-forest-trail")];
 
@@ -9,7 +10,7 @@ export const sampleAlbums: TrekAlbum[] = [
     id: "everest-panorama",
     trek: "Everest Panorama Trek",
     author: "Elena Rostova",
-    avatar: img("album-3"),
+    avatar: file("album-3"),
     country: "Switzerland",
     date: "2026-10-01",
     story:
@@ -20,7 +21,7 @@ export const sampleAlbums: TrekAlbum[] = [
     id: "annapurna-base-camp",
     trek: "Annapurna Base Camp",
     author: "Marcus & Hannah Weber",
-    avatar: img("album-7"),
+    avatar: file("album-7"),
     country: "Germany",
     date: "2026-11-01",
     story:
@@ -31,7 +32,7 @@ export const sampleAlbums: TrekAlbum[] = [
     id: "ama-dablam",
     trek: "Ama Dablam Expedition",
     author: "Liam O’Connor",
-    avatar: img("album-10"),
+    avatar: file("album-10"),
     country: "Ireland",
     date: "2026-10-01",
     story:

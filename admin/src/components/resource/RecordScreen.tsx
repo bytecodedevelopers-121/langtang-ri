@@ -20,6 +20,12 @@ interface RecordScreenProps<D> {
   title: (record: D) => string;
   /** Its page on the public website, if it has one that can be seen now. */
   websiteUrl?: (record: D) => string | undefined;
+  /** Names the list in the path above the title. */
+  listName?: string;
+  badge?: (record: D) => ReactNode;
+  note?: (record: D) => ReactNode;
+  /** Buttons next to the title. */
+  actions?: (record: D) => ReactNode;
   /** The last thing that went wrong. */
   error?: string | null;
   onErrorClose?: () => void;
@@ -27,7 +33,7 @@ interface RecordScreenProps<D> {
 }
 
 /** One record on its own page: loading, not found, failed, or its title with everything below it. */
-export function RecordScreen<D>({ query, one, listPath, title, websiteUrl, error, onErrorClose, children }: RecordScreenProps<D>) {
+export function RecordScreen<D>({ query, one, listPath, title, websiteUrl, listName, badge, note, actions, error, onErrorClose, children }: RecordScreenProps<D>) {
   const navigate = useNavigate();
   const backTo = useBackTo(listPath);
   const record = query.data?.data;
@@ -50,9 +56,15 @@ export function RecordScreen<D>({ query, one, listPath, title, websiteUrl, error
   const url = record && websiteUrl?.(record);
   return (
     <div className="space-y-6">
-      <PageHeader title={heading} isLoading={!record} backHref={backTo} action={url && <WebsiteLink href={url} />} />
+      <PageHeader
+        title={heading} isLoading={!record} backHref={backTo}
+        breadcrumbs={listName ? [{ label: listName, href: backTo }, ...(record ? [{ label: heading }] : [])] : undefined}
+        badge={record && badge?.(record)}
+        note={record && note?.(record)}
+        action={record && <>{url && <WebsiteLink href={url} />}{actions?.(record)}</>}
+      />
       {error && <Alert variant="error" message={error} onClose={onErrorClose} />}
-      {record ? children(record) : <PageCard><Skeleton count={6} /></PageCard>}
+      {record ? children(record) : <PageCard><div className="grid gap-5 sm:grid-cols-2"><Skeleton className="h-9 w-full" count={4} /><Skeleton className="h-44 w-full" /></div></PageCard>}
     </div>
   );
 }

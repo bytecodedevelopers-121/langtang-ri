@@ -13,14 +13,24 @@ export interface GroupDiscount {
   percent: number;
 }
 
+/** Set in the admin under Booking Options. */
 export interface BookingOptions {
+  /** Whether the API takes bookings. */
+  isOpen: boolean;
   maxTravelers: number;
-  depositPercent: number;
+  /** Percentages to choose from, lowest first. Paying in full is always possible. */
+  deposits: number[];
   cardFeePercent: number;
   addOns: AddOn[];
   /** Smallest group first. */
   groupDiscounts: GroupDiscount[];
-  promoCodes: { code: string; percent: number }[];
+  hasPromoCodes: boolean;
 }
 
-export type PaymentChoice = "deposit" | "full";
+export interface PromoCode {
+  code: string;
+  percent: number;
+}
+
+/** The percentage of a deposit, or null to pay in full. */
+export type PaymentChoice = number | null;

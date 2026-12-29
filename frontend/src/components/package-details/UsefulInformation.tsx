@@ -2,6 +2,7 @@
 
 import { CircleCheck } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { RichText, RichTextItem } from "@/components/ui/RichText";
 import type { InformationTopic } from "@/features/packages/types/package-details.types";
 import { cn } from "@/lib/utils";
 
@@ -43,9 +44,9 @@ export function UsefulInformation({ topics }: { topics: InformationTopic[] }) {
         {topics.map(({ title, text, points }, index) => (
           <div key={title} role="tabpanel" id={`${id}-panel-${index}`} aria-labelledby={`${id}-tab-${index}`} className={cn("pt-4 print:block", index !== active && "hidden")}>
             <h3 className="hidden font-bold print:block">{title}</h3>
-            <p className="leading-[26px] tracking-[0.025em]">{text}</p>
+            <RichText html={text} className="leading-[26px] tracking-[0.025em]" />
             <ul className="mt-4 space-y-2 text-sm leading-6">
-              {points.map((point) => <li key={point} className="flex gap-2.5"><CircleCheck aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand" />{point}</li>)}
+              {points.map((point) => <li key={point} className="flex gap-2.5"><CircleCheck aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand" /><RichTextItem html={point} /></li>)}
             </ul>
           </div>
         ))}

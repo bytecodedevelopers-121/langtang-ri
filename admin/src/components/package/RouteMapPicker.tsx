@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { smoothPath } from "@/lib/smoothPath";
 import type { StopLabel } from "@/types/package";
 import { cn } from "@/utils";
@@ -25,12 +25,17 @@ interface RouteMapPickerProps {
   onPlace: (index: number, x: number, y: number) => void;
 }
 
-/** Click the map to place the selected stop, or move it with the arrow keys. */
+/** Click the map to place the selected stop. Any stop can be dragged, or moved with the arrow keys. */
 export function RouteMapPicker({ stops, returnsToStart, selected, onSelect, onPlace }: RouteMapPickerProps) {
-  const place = (event: MouseEvent<HTMLDivElement>) => {
-    if (!stops[selected]) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    onPlace(selected, toPercent(((event.clientX - box.left) / box.width) * 100), toPercent(((event.clientY - box.top) / box.height) * 100));
+  const map = useRef<HTMLDivElement>(null);
+  const placeAtPointer = (index: number, event: MouseEvent) => {
+    const box = map.current?.getBoundingClientRect();
+    if (!box || !stops[index]) return;
+    onPlace(index, toPercent(((event.clientX - box.left) / box.width) * 100), toPercent(((event.clientY - box.top) / box.height) * 100));
+  };
+  const drag = (event: PointerEvent, index: number) => {
+    // A click alone must not move it.
+    if (event.currentTarget.hasPointerCapture(event.pointerId) && (event.movementX !== 0 || event.movementY !== 0)) placeAtPointer(index, event);
   };
 
   const nudge = (event: KeyboardEvent, index: number) => {
@@ -45,7 +50,7 @@ export function RouteMapPicker({ stops, returnsToStart, selected, onSelect, onPl
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200">
       {/* The keyboard works on the stops themselves. */}
-      <div data-testid="route-map" onClick={place} className="relative min-w-[600px] cursor-crosshair bg-red-50" style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}>
+      <div data-testid="route-map" ref={map} onClick={(event) => placeAtPointer(selected, event)} className="relative min-w-[520px] cursor-crosshair bg-red-50 bg-[radial-gradient(var(--color-red-200)_1px,transparent_1px)] bg-size-[24px_24px]" style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}>
         <svg aria-hidden="true" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="absolute inset-0 size-full">
           <path
             d={smoothPath(stops.map(({ x, y }) => ({ x: (x / 100) * WIDTH, y: (y / 100) * HEIGHT })), returnsToStart)}
@@ -65,17 +70,23 @@ export function RouteMapPicker({ stops, returnsToStart, selected, onSelect, onPl
               event.stopPropagation();
               onSelect(index);
             }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              onSelect(index);
+            }}
+            onPointerMove={(event) => drag(event, index)}
             onKeyDown={(event) => nudge(event, index)}
             style={{ left: `${stop.x}%`, top: `${stop.y}%` }}
             className={cn(
-              "absolute size-5 -translate-1/2 rounded-full border-2 border-gray-900",
-              index === selected ? "bg-indigo-600 ring-4 ring-indigo-500/30" : "bg-red-500",
+              "absolute size-6 -translate-1/2 cursor-grab touch-none rounded-full border-2 border-white text-[11px] font-bold text-white shadow-md transition-shadow active:cursor-grabbing",
+              index === selected ? "z-1 bg-indigo-600 ring-4 ring-indigo-500/30" : index === 0 ? "bg-green-600" : "bg-gray-800 hover:ring-4 hover:ring-gray-800/15",
             )}
           >
-            <span className={cn("absolute text-xs whitespace-nowrap text-gray-900", LABEL_CLASS[stop.label])}>{stop.name || `Stop ${index + 1}`}</span>
+            {index + 1}
+            <span className={cn("absolute text-xs font-medium whitespace-nowrap", index === selected ? "text-indigo-700" : "text-gray-900", LABEL_CLASS[stop.label])}>{stop.name || `Stop ${index + 1}`}</span>
           </button>
         ))}
-        {stops.length === 0 && <p className="absolute inset-0 grid place-items-center text-sm text-gray-500">Add a stop below to start the map.</p>}
+        {stops.length === 0 && <p className="absolute inset-0 grid place-items-center text-sm text-gray-500">Add a stop to start the map.</p>}
       </div>
     </div>
   );

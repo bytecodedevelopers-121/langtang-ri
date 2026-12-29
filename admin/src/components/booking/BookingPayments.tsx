@@ -32,7 +32,7 @@ export function BookingPayments({ booking, save }: { booking: BookingDetails; sa
   const remove = useRemovePayment(booking.id);
   const [isAdding, setIsAdding] = useState(false);
   const [removing, setRemoving] = useState<BookingPayment | null>(null);
-  const { charges, payments, total, amountPaid, balance, paymentState, paymentChoice, payNow } = booking;
+  const { charges, payments, total, amountPaid, balance, paymentState, paymentChoice, depositPercent, payNow } = booking;
 
   return (
     <PageCard>
@@ -49,7 +49,7 @@ export function BookingPayments({ booking, save }: { booking: BookingDetails; sa
       </div>
       {amountPaid === 0 && (
         <p className="mt-1 text-xs text-gray-500">
-          On the website they chose to pay {paymentChoice === "FULL" ? "the full amount" : `a deposit of ${formatMoney(payNow)}`}. Nothing was charged.
+          On the website they chose to pay {paymentChoice === "FULL" ? "the full amount" : `a ${depositPercent ? `${depositPercent}% ` : ""}deposit of ${formatMoney(payNow)}`}. Nothing was charged.
         </p>
       )}
 

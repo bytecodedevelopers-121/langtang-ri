@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PageContent } from "@/features/site-pages/types/page-content.types";
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const ok = (data: unknown) => reply({ status: "success", statusCode: 200, message: "", data });
@@ -24,7 +25,7 @@ describe("sample content", () => {
       import("@/features/albums/api/get-albums").then((m) => m.getAlbums()),
       import("@/features/testimonials/api/get-testimonials").then((m) => m.getTestimonials()),
       import("@/features/blogs/api/get-blogs").then((m) => m.getBlogs()),
-      import("@/features/company-history/api/get-company-history").then((m) => m.getCompanyHistory()),
+      Promise.all([import("@/lib/sample-content"), import("@/features/site-pages/data/sample-milestones")]).then(([m, data]) => m.sampleContent(data.sampleMilestones)),
       import("@/features/company-documents/api/get-company-documents").then((m) => m.getCompanyDocuments()),
       import("@/features/company-documents/api/get-company-documents").then((m) => m.getAwards()),
       import("@/features/team/api/get-team").then((m) => m.getTeam()),
@@ -45,6 +46,162 @@ describe("sample content", () => {
   });
 });
 
+describe("the home page's text", () => {
+  const preview = { on: false, pass: "" };
+  beforeEach(() => {
+    Object.assign(preview, { on: false, pass: "" });
+    vi.doMock("next/headers", () => ({
+      draftMode: async () => ({ isEnabled: preview.on }),
+      cookies: async () => ({ get: () => (preview.pass ? { value: preview.pass } : undefined) }),
+    }));
+  });
+  afterEach(() => vi.doUnmock("next/headers"));
+
+  const load = async () => (await import("@/features/site-pages/api/get-page-content")).getSitePage("home");
+  const original = async () => (await import("@/features/site-pages/data/home-content")).homeContent;
+  const heroOf = ({ content }: Awaited<ReturnType<typeof load>>) => content.sections.find(({ type }) => type === "hero")!.data;
+  const withHero = async (data: Record<string, string>) => {
+    const content = structuredClone(await original());
+    Object.assign(content.sections[0]!.data, data);
+    return content;
+  };
+
+  it("feeds the footer's logos, even while the section is hidden, without unsafe links", async () => {
+    const footer = async () => {
+      vi.resetModules();
+      return (await import("@/features/site-pages/api/get-footer-associations")).getFooterAssociations();
+    };
+    fetchMock.mockResolvedValueOnce(reply({}, 404));
+    expect((await footer()).map(({ name }) => name)).toEqual(["Government of Nepal", "Nepal Mountaineering Association", "Nepal Tourism Board", "Trekking Agencies’ Association of Nepal", "Tripadvisor"]);
+
+    const content = structuredClone(await original());
+    const section = content.sections.find(({ type }) => type === "associations")!;
+    const logo = { name: "KEEP", image: "/images/logos/nma.webp", link: "https://keep.org.np", footer: "yes" };
+    section.visible = false;
+    section.data.items = [logo, { ...logo, link: "javascript:alert(1)" }, { ...logo, footer: "no" }, { ...logo, image: "" }];
+    fetchMock.mockResolvedValueOnce(ok(content));
+    expect((await footer()).map(({ link }) => link)).toEqual(["https://keep.org.np", ""]);
+
+    section.data.items = [];
+    fetchMock.mockResolvedValueOnce(ok(content));
+    expect(await footer()).toEqual([]);
+  });
+
+  it("starts out the same on the website and in the API", async () => {
+    const { readFile } = await import("node:fs/promises");
+    for (const file of ["home-content.ts", "about-content.ts", "managing-director-content.ts", "permits-content.ts", "vehicles-content.ts", "page-content.types.ts"]) {
+      const folder = file.endsWith("types.ts") ? ["types", "types"] : ["data", "content"];
+      const [site, api] = await Promise.all([readFile(`src/features/site-pages/${folder[0]}/${file}`, "utf8"), readFile(`../backend/src/modules/site-page/${folder[1]}/${file}`, "utf8")]);
+      expect(site, file).toBe(api);
+    }
+  });
+
+  it("comes from the admin once published", async () => {
+    fetchMock.mockResolvedValueOnce(reply({}, 404));
+    expect((await load()).content).toEqual(await original());
+    vi.resetModules();
+    fetchMock.mockResolvedValueOnce(ok(await withHero({ heading: "New" })));
+    expect(await load()).toMatchObject({ preview: null });
+    vi.resetModules();
+    fetchMock.mockResolvedValueOnce(ok(await withHero({ heading: "New" })));
+    expect(heroOf(await load()).heading).toBe("New");
+  });
+
+  it("never falls back to the original text on the live site because of an outage", async () => {
+    fetchMock.mockResolvedValueOnce(reply({}, 500));
+    expect((await load()).content).toEqual(await original());
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    fetchMock.mockResolvedValueOnce(reply({}, 500));
+    await expect(load()).rejects.toThrow("500");
+  });
+
+  it("shows a draft only to the holder of a pass", async () => {
+    Object.assign(preview, { on: true, pass: "pass" });
+    fetchMock.mockResolvedValueOnce(ok(await withHero({ heading: "Draft" })));
+    const draft = await load();
+    expect([draft.preview, heroOf(draft).heading]).toEqual(["draft", "Draft"]);
+    expect(fetchMock.mock.lastCall?.[1]).toMatchObject({ cache: "no-store", headers: { "x-preview-token": "pass" } });
+
+    vi.resetModules();
+    fetchMock.mockResolvedValueOnce(reply({}, 401)).mockResolvedValueOnce(reply({}, 404));
+    expect((await load()).preview).toBe("expired");
+  });
+
+  it("a pass for one page doesn't open another, nor is it replaced by it", async () => {
+    vi.doMock("next/headers", () => ({
+      draftMode: async () => ({ isEnabled: true }),
+      cookies: async () => ({ get: (name: string) => (name === "langtang-preview-about" ? { value: "about-pass" } : undefined) }),
+    }));
+    const { getSitePage } = await import("@/features/site-pages/api/get-page-content");
+    const { aboutContent } = await import("@/features/site-pages/data/about-content");
+    fetchMock.mockResolvedValueOnce(ok(aboutContent));
+    expect((await getSitePage("about")).preview).toBe("draft");
+    expect(String(fetchMock.mock.lastCall?.[0])).toContain("/site-pages/about/preview");
+    fetchMock.mockResolvedValueOnce(reply({}, 404));
+    expect((await getSitePage("home")).preview).toBe("expired");
+    expect(JSON.stringify(fetchMock.mock.lastCall)).not.toContain("about-pass");
+  });
+
+  it.each(["permits-and-costs", "exclusive-vehicles"] as const)("keeps %s off the live site until it is published", async (key) => {
+    const loadPage = async () => {
+      vi.resetModules();
+      return (await import("@/features/site-pages/api/get-page-content")).getApprovedPage(key);
+    };
+    fetchMock.mockImplementation(async () => reply({}, 404));
+    const page = await loadPage();
+    expect(page?.preview).toBeNull();
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    expect(await loadPage()).toBeNull();
+    fetchMock.mockImplementation(async () => ok(page!.content));
+    expect((await loadPage())?.content).toEqual(page!.content);
+    // An outage keeps the last good page up instead of a "not found".
+    fetchMock.mockImplementation(async () => reply({}, 500));
+    await expect(loadPage()).rejects.toThrow("500");
+    // The admin's preview works before that.
+    Object.assign(preview, { on: true, pass: "pass" });
+    fetchMock.mockImplementation(async () => ok(page!.content));
+    expect((await loadPage())?.preview).toBe("draft");
+  });
+
+  it("reads lists written one per line", async () => {
+    const { parseLabelledLines } = await import("@/lib/content/labelled-lines");
+    expect(parseLabelledLines(" TIMS Card: NPR 2,000 (solo): cash\n\nNo name\r\nEntry:")).toEqual([{ label: "TIMS Card", text: "NPR 2,000 (solo): cash" }, { label: "", text: "No name" }, { label: "Entry", text: "" }]);
+  });
+
+  it("leaves out photos that would break the page, also those in a list", async () => {
+    const { mergeContent } = await import("@/features/site-pages/lib/merge-content");
+    const { aboutContent } = await import("@/features/site-pages/data/about-content");
+    const saved = structuredClone(aboutContent);
+    const dataOf = (content: PageContent, type: string) => content.sections.find((section) => section.type === type)!.data;
+    dataOf(saved, "story").image2 = "https://evil.test/a.jpg";
+    dataOf(saved, "timeline").items = [{ year: "1991", text: "Start", image: "https://evil.test/a.jpg" }, { year: "1998", text: "Next", image: "/images/about/timeline-1.webp" }];
+    const merged = mergeContent(saved, aboutContent);
+    expect(dataOf(merged, "story").image2).toBe("/images/about/trekker-hillside.webp");
+    expect(dataOf(merged, "timeline").items).toEqual([{ year: "1991", text: "Start", image: "" }, { year: "1998", text: "Next", image: "/images/about/timeline-1.webp" }]);
+  });
+
+  it("copes with content from an older or newer API, and with addresses that would break the page", async () => {
+    const { mergeContent } = await import("@/features/site-pages/lib/merge-content");
+    const base = await original();
+    const saved: PageContent = {
+      seo: { title: "", description: "Mine" },
+      sections: [
+        { type: "hero", visible: true, data: { heading: "Hi", image: "https://evil.test/files/public/a.jpg" } },
+        { type: "future", visible: true, data: {} },
+        { type: "benefits", visible: false, data: { items: [{ title: "Only a title" }] } },
+        { type: "cta", visible: true, data: { buttonLink: "javascript:alert(1)", secondButtonLink: "/team" } },
+      ],
+    };
+    const merged = mergeContent(saved, base);
+    expect(merged.seo).toEqual({ title: base.seo.title, description: "Mine" });
+    expect(merged.sections.map(({ type }) => type)).toEqual(["hero", "benefits", ...base.sections.map(({ type }) => type).filter((type) => !["hero", "benefits", "cta"].includes(type)), "cta"]);
+    expect(merged.sections[0]!.data).toEqual({ heading: "Hi", image: base.sections[0]!.data.image });
+    expect(merged.sections[1]!.data.items).toEqual([{ icon: "", title: "Only a title", subtitle: "", text: "" }]);
+    expect(merged.sections.at(-1)!.data).toMatchObject({ buttonLink: "/packages", secondButtonLink: "/team" });
+  });
+});
+
 describe("company documents", () => {
   it("replaces the samples as soon as one real document is published", async () => {
     const { getCompanyDocuments } = await import("@/features/company-documents/api/get-company-documents");
@@ -52,6 +209,17 @@ describe("company documents", () => {
     fetchMock.mockResolvedValueOnce(ok({ items, meta: {} }));
     expect(await getCompanyDocuments()).toEqual(items);
     expect(String(fetchMock.mock.lastCall?.[0])).toContain("type=DOCUMENT");
+  });
+});
+
+describe("trek albums", () => {
+  it("replace the samples once staff publish one, whose place, month and notes may be missing", async () => {
+    const { getAlbums } = await import("@/features/albums/api/get-albums");
+    const photos = [{ url: "https://api.test/files/public/trek-albums/a.jpg", caption: null }];
+    fetchMock.mockResolvedValueOnce(ok({ items: [{ id: "1", name: "Elena", country: null, trekName: "Langtang", trekMonth: null, story: "Yaks.", photos }], meta: {} }));
+    expect(await getAlbums()).toEqual([
+      { id: "1", author: "Elena", country: null, trek: "Langtang", date: null, story: "Yaks.", photos: [{ src: photos[0]!.url, caption: null }] },
+    ]);
   });
 });
 
@@ -94,6 +262,46 @@ describe("destinations", () => {
 
     fetchMock.mockRejectedValueOnce(new Error("offline"));
     expect(await getDestinations()).toHaveLength(3);
+  });
+});
+
+describe("pages written in the admin", () => {
+  it.each(["privacy-policy", "travel-insurance"] as const)("shows the %s draft only while the site is being built", async (slug) => {
+    fetchMock.mockResolvedValueOnce(reply({}, 404));
+    const draft = await (await import("@/features/pages/api/get-page")).getContentPage(slug);
+    expect(String(fetchMock.mock.lastCall?.[0])).toMatch(new RegExp(`/pages/${slug}$`));
+    expect(draft?.headings.length).toBeGreaterThan(2);
+    // The insurance design was written for another company.
+    expect(draft?.html).not.toMatch(/Age of Himalayas/i);
+
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    fetchMock.mockResolvedValueOnce(reply({}, 404));
+    expect(await (await import("@/features/pages/api/get-page")).getContentPage(slug)).toBeNull();
+  });
+
+  const load = async () => (await import("@/features/pages/api/get-page")).getContentPage("terms-and-conditions");
+  const page = (content: string | null) => ok({ title: "Our Terms", content, meta: null });
+
+  it("come from the admin, cleaned and with a link for each heading", async () => {
+    fetchMock.mockResolvedValueOnce(page("<h2>Deposit</h2><p>20%</p><script>alert(1)</script>"));
+    expect(await load()).toMatchObject({ title: "Our Terms", html: '<h2 id="deposit">Deposit</h2><p>20%</p>', headings: [{ id: "deposit", text: "Deposit" }] });
+    expect(String(fetchMock.mock.lastCall?.[0])).toMatch(/\/pages\/terms-and-conditions$/);
+  });
+
+  it("show the draft while the site is being built, and never on the live site", async () => {
+    fetchMock.mockResolvedValueOnce(reply({}, 404));
+    expect((await load())?.headings.length).toBeGreaterThan(20);
+
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    fetchMock.mockResolvedValueOnce(reply({}, 404));
+    expect(await load()).toBeNull();
+    fetchMock.mockResolvedValueOnce(page("<p></p>"));
+    expect(await load()).toBeNull();
+    // An outage must not replace the published page with a "not found".
+    fetchMock.mockResolvedValueOnce(reply({}, 500));
+    await expect(load()).rejects.toThrow("500");
   });
 });
 
@@ -159,7 +367,7 @@ describe("package details", () => {
   const details = {
     headline: "", overview: "Text", highlights: [], maxAltitude: 4984, grade: "", startsAndEnds: "", groupSize: "", itineraryIntro: "",
     itinerary: [{ title: "Trek", description: "", accommodation: "Tea house", meals: "", maxAltitude: 3870 }],
-    included: [], excluded: [], departuresIntro: "", mapImageUrl: null, information: [],
+    included: [], excluded: [], departuresIntro: "", information: [],
   };
   const stops = [
     { name: "A", altitude: 1500, day: 1, x: 0, y: 0, label: "above", stay },
@@ -176,7 +384,7 @@ describe("package details", () => {
     expect(result?.route?.stops.map(({ x, y, isHighest }) => [x, y, isHighest])).toEqual([[0, 0, false], [436, 468, true]]);
 
     fetchMock.mockResolvedValueOnce(ok({ details: null, route: null, departures: [] }));
-    expect(await load()).toMatchObject({ route: null, itinerary: [], maxAltitude: null });
+    expect(await load()).toMatchObject({ route: null, itinerary: [], maxAltitude: null, groupPrices: [], tripMaps: [] });
 
     fetchMock.mockRejectedValueOnce(new Error("offline"));
     expect(await load()).toBeNull();
@@ -186,6 +394,23 @@ describe("package details", () => {
     const { getDepartures } = await import("@/features/departures/api/get-departures");
     fetchMock.mockResolvedValueOnce(ok([{ id: "1", startDate: "2027-12-28", price: 650, spotsLeft: 3, package: { slug: "loop", name: "Loop", durationDays: 7 } }]));
     expect(await getDepartures()).toEqual([{ id: "1", tripSlug: "loop", tripName: "Loop", days: 7, startDate: "2027-12-28", endDate: "2028-01-03", price: 650, spotsLeft: 3 }]);
+  });
+});
+
+describe("texts written in the admin's smaller editor", () => {
+  it("keep paragraphs, lists and links, and drop everything unsafe", async () => {
+    const { toRichHtml } = await import("@/lib/content/rich-text");
+    expect(toRichHtml('<h2 style="color:red">Hi</h2><p onclick="x()"><strong>Bold</strong> <img src="x" onerror="x()"><script>alert(1)</script></p><ul><li>One</li></ul>')).toBe("<p>Hi</p><p><strong>Bold</strong> </p><ul><li>One</li></ul>");
+    expect(toRichHtml('<p><a href="javascript:alert(1)">bad</a><a target="_blank" href="/team">ours</a></p>')).toBe('<p><a rel="noopener noreferrer">bad</a><a href="/team">ours</a></p>');
+  });
+
+  it("also show plain text from before there was an editor", async () => {
+    const { toRichHtml, toRichItem } = await import("@/lib/content/rich-text");
+    expect(toRichItem("Food & lodging < 5 nights")).toBe("Food &amp; lodging &lt; 5 nights");
+    expect(toRichItem('<strong onclick="x()">All</strong> permits &amp; <a href="/team">guides</a><p>x</p><img src="x" onerror="x()">')).toBe('<strong>All</strong> permits &amp; <a href="/team">guides</a>x');
+    expect(toRichItem('<img src=x onerror="x()">')).not.toContain("<");
+    expect(toRichHtml("Below 5 < 6 & up\nnext line\n\nSecond")).toBe("<p>Below 5 &lt; 6 &amp; up<br />next line</p><p>Second</p>");
+    for (const empty of [null, "", "  ", "<p></p>", "<p>&nbsp;</p>"]) expect(toRichHtml(empty)).toBe("");
   });
 });
 
@@ -210,7 +435,7 @@ describe("blog", () => {
   });
 
   it("removes unsafe HTML, and lists the main headings with ids that never clash", async () => {
-    const { prepareArticle } = await import("@/features/blogs/lib/article-html");
+    const { prepareArticle } = await import("@/lib/content/article-html");
     const { html, headings } = prepareArticle(
       '<h1 style="text-align: center">Tips &amp; tricks</h1><h2>Main</h2><h2><strong>Main</strong></h2><h2> </h2><script>alert(1)</script>' +
         '<p onclick="x()" style="color: #ff0000; position: fixed">Hi</p><a href="javascript:alert(1)">bad</a><img src="data:image/svg+xml,x"><iframe src="https://evil.test"></iframe>' +

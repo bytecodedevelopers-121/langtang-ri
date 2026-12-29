@@ -30,10 +30,20 @@ export class PackageRepository {
     return this.prisma.package.findUnique({ where: { id }, include: { ...LINKED, departures: BY_DATE } });
   }
 
+  /** Travellers on this package's bookings, for each start date: with a place held for them, and still waiting for an answer. */
+  async countTravelers(packageId: string) {
+    const groups = await this.prisma.booking.groupBy({
+      by: ['startDate', 'status'],
+      where: { packageId, status: { not: 'CANCELLED' } },
+      _sum: { travelers: true, placesHeld: true },
+    });
+    return groups.map(({ startDate, status, _sum }) => ({ startDate, booked: _sum.placesHeld ?? 0, waiting: status === 'NEW' ? (_sum.travelers ?? 0) : 0 }));
+  }
+
   findPublicBySlug(where: Prisma.PackageWhereInput, departuresFrom: Date) {
     return this.prisma.package.findFirst({
       where,
-      select: { ...PUBLIC_FIELDS, ...LINKED, details: true, route: true, departures: { ...BY_DATE, where: { startDate: { gte: departuresFrom } } } },
+      select: { ...PUBLIC_FIELDS, ...LINKED, details: true, route: true, groupPrices: true, tripMaps: true, departures: { ...BY_DATE, where: { startDate: { gte: departuresFrom } } } },
     });
   }
 
@@ -46,22 +56,39 @@ export class PackageRepository {
     });
   }
 
-  /** Makes the saved departures match the list. A start date identifies a departure. */
-  replaceDepartures(packageId: string, departures: { startDate: Date; price: number | null; spotsLeft: number }[]) {
-    return this.prisma.$transaction([
-      this.prisma.packageDeparture.deleteMany({ where: { packageId, startDate: { notIn: departures.map(({ startDate }) => startDate) } } }),
-      ...departures.map(({ startDate, ...values }) =>
-        this.prisma.packageDeparture.upsert({
+  /** Changes only the parts of the details in `patch`. `empty` fills in the rest for a package that has none yet. */
+  mergeDetails(id: string, patch: Prisma.InputJsonObject, empty: Prisma.InputJsonObject) {
+    return this.prisma.$transaction((tx) => this.mergeDetailsIn(tx, id, patch, empty));
+  }
+
+  /** The row is locked first, so that two parts saved at the same moment are both kept. */
+  private async mergeDetailsIn(tx: Prisma.TransactionClient, id: string, patch: Prisma.InputJsonObject, empty: Prisma.InputJsonObject) {
+    await tx.$queryRaw`SELECT id FROM packages WHERE id = ${id} FOR UPDATE`;
+    const { details } = await tx.package.findUniqueOrThrow({ where: { id }, select: { details: true } });
+    await tx.package.update({ where: { id }, data: { details: { ...empty, ...(details as Prisma.InputJsonObject | null), ...patch } } });
+  }
+
+  /** Makes the saved departures match the list. A start date identifies a departure. `details` is saved with them, or not at all. */
+  replaceDepartures(
+    packageId: string,
+    departures: { startDate: Date; price: number | null; spotsLeft: number }[],
+    details?: { patch: Prisma.InputJsonObject; empty: Prisma.InputJsonObject },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      if (details) await this.mergeDetailsIn(tx, packageId, details.patch, details.empty);
+      await tx.packageDeparture.deleteMany({ where: { packageId, startDate: { notIn: departures.map(({ startDate }) => startDate) } } });
+      for (const { startDate, ...values } of departures) {
+        await tx.packageDeparture.upsert({
           where: { packageId_startDate: { packageId, startDate } },
           create: { packageId, startDate, ...values },
           update: values,
-        }),
-      ),
-    ]);
+        });
+      }
+    }, { timeout: 20_000 });
   }
 
   findMany(where: Prisma.PackageWhereInput, options: { skip: number; take: number }) {
-    return this.prisma.package.findMany({ where, orderBy: ORDER, include: LINKED, omit: { details: true, route: true }, ...options });
+    return this.prisma.package.findMany({ where, orderBy: ORDER, include: LINKED, omit: { details: true, route: true, groupPrices: true, tripMaps: true }, ...options });
   }
 
   findManyPublic(where: Prisma.PackageWhereInput, options: { skip: number; take: number }) {

@@ -6,7 +6,8 @@ export const CreatePageDto = z.object({
   content: z.string().optional(),
   pageOrder: z.number().int().optional(),
   isActive: z.boolean().optional(),
-  parentId: z.string().optional(),
+  /** Null: at the top, under no other. */
+  parentId: z.string().min(1).nullable().optional(),
   metaTitle: z.string().optional(),
   metaKeywords: z.string().optional(),
   metaDescription: z.string().optional(),

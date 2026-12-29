@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -36,6 +36,8 @@ interface RichTextEditorProps {
 }
 
 export function RichTextEditor({ value, onChange, disabled, placeholder, minHeight = 220 }: RichTextEditorProps) {
+  // The last text this editor passed on, so it isn’t put back in while someone is typing.
+  const reported = useRef(value);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -68,7 +70,12 @@ export function RichTextEditor({ value, onChange, disabled, placeholder, minHeig
     ],
     content: value || "",
     editable: !disabled,
-    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      // Without any text or picture it is empty, not an empty paragraph, so "required" works.
+      const html = editor.isEmpty ? "" : editor.getHTML();
+      reported.current = html;
+      onChange(html);
+    },
     editorProps: {
       attributes: {
         class: cn("rte-content", "outline-none px-3 py-2 text-sm text-gray-900"),
@@ -84,15 +91,15 @@ export function RichTextEditor({ value, onChange, disabled, placeholder, minHeig
   // underlying editor around Strict Mode / Suspense remounts, and a stale reference
   // to the torn-down instance throws deep inside ProseMirror when touched here.
   useEffect(() => {
-    if (!editor || editor.isDestroyed || value === undefined) return;
-    if (value !== editor.getHTML()) {
-      editor.commands.setContent(value || "", { emitUpdate: false });
-    }
+    if (!editor || editor.isDestroyed || value === undefined || value === reported.current) return;
+    reported.current = value;
+    editor.commands.setContent(value || "", { emitUpdate: false });
   }, [value, editor]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    editor.setEditable(!disabled);
+    // Not reported as a change: otherwise the form has unsaved changes as soon as it opens.
+    editor.setEditable(!disabled, false);
   }, [disabled, editor]);
 
   if (!editor) return null;

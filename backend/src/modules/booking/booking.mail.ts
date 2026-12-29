@@ -48,7 +48,7 @@ export function bookingAlertEmail(booking: Booking): EmailContent {
       <p>A new booking has come in from the website. Open Bookings in the admin to confirm it.</p>
       ${table([
         ...tripRows(booking),
-        ['Wants to pay', booking.paymentChoice === 'FULL' ? 'The full amount' : `A deposit of ${formatMoney(booking.payNow)}`],
+        ['Wants to pay', booking.paymentChoice === 'FULL' ? 'The full amount' : `A${booking.depositPercent ? ` ${booking.depositPercent}%` : ''} deposit of ${formatMoney(booking.payNow)}`],
         ['Name', booking.fullName],
         ['Email', booking.email],
         ['Phone', booking.phone],

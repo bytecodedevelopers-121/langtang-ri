@@ -16,16 +16,17 @@ export class FilesService {
     return { safe, resolved };
   }
 
+  /** `basePath` has no extension: the one that fits the picture is added. */
   async savePublicImage(
     buffer: Buffer,
-    storagePath: string,
+    basePath: string,
     preset: ImagePreset,
-  ): Promise<{ path: string; width: number; height: number }> {
-    const { safe, resolved } = this.resolveSafe(storagePath);
-    const { buffer: compressed, width, height } = await processImage(buffer, preset);
+  ): Promise<{ path: string; width: number; height: number; mime: string }> {
+    const { buffer: compressed, width, height, extension } = await processImage(buffer, preset);
+    const { safe, resolved } = this.resolveSafe(`${basePath}.${extension}`);
     await fs.mkdir(path.dirname(resolved), { recursive: true });
     await fs.writeFile(resolved, compressed);
-    return { path: safe, width, height };
+    return { path: safe, width, height, mime: extension === 'webp' ? 'image/webp' : 'image/jpeg' };
   }
 
   /** Videos are saved as-is: sharp only understands images. */

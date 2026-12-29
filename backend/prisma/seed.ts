@@ -11,6 +11,7 @@ const PERMISSIONS: Record<string, string[]> = {
   user: ['create', 'read', 'update', 'delete'],
   role: ['create', 'read', 'update'],
   page: ['create', 'read', 'update', 'delete'],
+  website: ['read', 'update', 'publish'],
   media: ['create', 'read', 'update', 'delete'],
   analytics: ['read'],
   category: ['create', 'read', 'update', 'delete'],
@@ -26,8 +27,10 @@ const PERMISSIONS: Record<string, string[]> = {
   settings: ['create', 'read', 'update', 'delete'],
   redirect: ['create', 'read', 'update', 'delete'],
   contact: ['read', 'update', 'delete'],
+  album: ['read', 'update', 'delete'],
   booking: ['read', 'update', 'delete'],
   payment: ['create', 'delete'],
+  'booking-options': ['read', 'update'],
 };
 
 async function seedPermissions() {

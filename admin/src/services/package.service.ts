@@ -1,17 +1,25 @@
 import api from "@/lib/axios";
 import { createResourceService } from "@/lib/resource";
 import type { ApiResponse } from "@/types/api.types";
-import type { Package, PackageDeparture, PackageDetails, PackageFormValues, PackageRoute, PackageWithDetails } from "@/types/package";
+import type { GroupPrice, Package, PackageDeparture, PackageDetails, PackageFormValues, PackageRoute, PackageWithDetails, TripMap } from "@/types/package";
 
 export const packageService = {
   ...createResourceService<Package, PackageFormValues, PackageWithDetails>("/packages"),
 
-  updateDetails: (id: string, data: PackageDetails) =>
-    api.put<ApiResponse<PackageWithDetails>>(`/packages/${id}/details`, data).then((r) => r.data),
+  duplicate: (id: string, name: string) => api.post<ApiResponse<Package>>(`/packages/${id}/duplicate`, { name }).then((r) => r.data),
+
+  updateDetails: (id: string, data: Partial<PackageDetails>) =>
+    api.patch<ApiResponse<PackageWithDetails>>(`/packages/${id}/details`, data).then((r) => r.data),
 
   updateRoute: (id: string, data: PackageRoute) =>
     api.put<ApiResponse<PackageWithDetails>>(`/packages/${id}/route`, data).then((r) => r.data),
 
-  updateDepartures: (id: string, departures: PackageDeparture[]) =>
-    api.put<ApiResponse<PackageWithDetails>>(`/packages/${id}/departures`, { departures }).then((r) => r.data),
+  updateDepartures: (id: string, data: { departures: PackageDeparture[]; departuresIntro: string }) =>
+    api.put<ApiResponse<PackageWithDetails>>(`/packages/${id}/departures`, data).then((r) => r.data),
+
+  updateGroupPrices: (id: string, groupPrices: GroupPrice[]) =>
+    api.put<ApiResponse<PackageWithDetails>>(`/packages/${id}/group-prices`, { groupPrices }).then((r) => r.data),
+
+  updateTripMaps: (id: string, tripMaps: TripMap[]) =>
+    api.put<ApiResponse<PackageWithDetails>>(`/packages/${id}/trip-maps`, { tripMaps }).then((r) => r.data),
 };

@@ -31,9 +31,11 @@ export const PATHS = {
 
   BOOKINGS: "/bookings",
   BOOKING_DETAIL: (id: string) => `/bookings/${id}`,
+  BOOKING_OPTIONS: "/booking-options",
 
   CONTACTS: "/contacts",
   CONTACT_DETAIL: (id: string) => `/contacts?message=${id}`,
+  TREK_ALBUMS: "/trek-albums",
   MEDIA: "/media",
 
   COMPANY_DOCUMENTS: "/company-documents",
@@ -60,6 +62,8 @@ export const PATHS = {
   PACKAGES: "/packages",
   PACKAGE_CREATE: "/packages/create",
   PACKAGE_DETAIL: (id: string) => `/packages/${id}`,
+
+  SITE_PAGE: (key: string) => `/website/${key}`,
 
   MENU_TYPES: "/menu-types",
   MENU_ITEMS: (typeId: string) => `/menu-items/${typeId}`,

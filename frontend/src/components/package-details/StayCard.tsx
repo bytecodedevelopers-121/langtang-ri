@@ -3,6 +3,7 @@
 import { BedDouble, ChevronLeft, ChevronRight, CircleCheck, Flag, MapPin } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
+import { RichText, RichTextItem } from "@/components/ui/RichText";
 import type { RouteStop } from "@/features/packages/types/package-details.types";
 import { cn } from "@/lib/utils";
 
@@ -61,12 +62,12 @@ export function StayCard({ stop }: { stop: RouteStop }) {
           {stay.name && stay.name !== stop.name && <p className="flex items-center gap-1.5"><MapPin aria-hidden="true" strokeWidth={1.5} className="size-3.5 text-brand" />{stop.name}</p>}
           <p className="text-brand">{stay.amenities.join(" • ")}</p>
         </div>
-        {stay.description && <p className="mt-5 min-h-12 leading-4">{stay.description}</p>}
+        <RichText html={stay.description} className="mt-5 min-h-12 leading-4" />
         {stay.highlights.length > 0 && <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-2.5">
           <h3 className="flex items-center gap-2 font-bold text-ink uppercase"><Flag aria-hidden="true" className="size-3 text-brand" />{day} Highlights</h3>
           <ul className="mt-1.5 space-y-1">
             {stay.highlights.map((item) => (
-              <li key={item} className="flex items-start gap-2"><CircleCheck aria-hidden="true" className="mt-px size-3.5 shrink-0 text-brand" />{item}</li>
+              <li key={item} className="flex items-start gap-2"><CircleCheck aria-hidden="true" className="mt-px size-3.5 shrink-0 text-brand" /><RichTextItem html={item} /></li>
             ))}
           </ul>
         </div>}

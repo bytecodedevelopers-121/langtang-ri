@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CreatePackageDto } from './create-package.dto';
+import { PackageBasicsDto } from './create-package.dto';
 
-export const UpdatePackageDto = CreatePackageDto.partial();
+export const UpdatePackageDto = PackageBasicsDto.partial();
 
 export type UpdatePackageDtoType = z.infer<typeof UpdatePackageDto>;

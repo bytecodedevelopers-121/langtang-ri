@@ -1,13 +1,14 @@
 /**
  * Every internal address used on the site. These have pages so far: `home`, `about`, `companyDocuments`, `awards`,
- * `team`, `testimonials`, `destinations`, `destination`, `packages` (with `experience` and
- * `experiences`), `package`, `blog` and `blogPost`. `book` is left out of the live site until its prices are real. The rest show the "not ready yet" page until each one is built.
+ * `managingDirector`, `team`, `testimonials`, `destinations`, `destination`, `packages` (with `experience` and
+ * `experiences`), `package`, `blog`, `blogPost`, `terms`, `privacy`, `travelInsurance`, `permits`, `exclusiveVehicles`, `contact`, `customTrip` and `uploadImages`. `permits` and `exclusiveVehicles` are left out of the live site until their content is confirmed, and `book` leads to `contact` until staff open booking. The rest show the "not ready yet" page until each one is built.
  */
 export const routes = {
   home: "/",
   about: "/about",
   companyDocuments: "/company-documents",
   awards: "/awards",
+  managingDirector: "/managing-director",
   team: "/team",
   testimonials: "/testimonials",
   destinations: "/destinations",
@@ -19,8 +20,11 @@ export const routes = {
   experiences: "/packages",
   packages: "/packages",
   package: (slug: string) => `/packages/${slug}`,
-  /** `date` (YYYY-MM-DD) fills in the start date. */
-  book: (slug: string, date?: string) => `/book/${slug}${date ? `?date=${date}` : ""}`,
+  /** `date` (YYYY-MM-DD) and `travelers` fill in the form. */
+  book: (slug: string, { date, travelers }: { date?: string; travelers?: number } = {}) => {
+    const query = new URLSearchParams({ ...(date && { date }), ...(travelers && { travelers: String(travelers) }) }).toString();
+    return `/book/${slug}${query && `?${query}`}`;
+  },
   blog: "/blog",
   blogPost: (slug: string) => `/blog/${slug}`,
   contact: "/contact",
@@ -29,4 +33,7 @@ export const routes = {
   search: "/search",
   privacy: "/privacy-policy",
   terms: "/terms-and-conditions",
+  travelInsurance: "/travel-insurance",
+  permits: "/permits-and-costs",
+  exclusiveVehicles: "/exclusive-vehicles",
 } as const;

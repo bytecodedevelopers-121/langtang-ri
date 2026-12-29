@@ -19,13 +19,17 @@ import globalCategoryRoutes from "../modules/global-category/global-category.rou
 import globalSettingRoutes from "../modules/global-setting/global-setting.routes";
 import redirectManagerRoutes from "../modules/redirect-manager/redirect-manager.routes";
 import contactMessageRoutes from "../modules/contact-message/contact-message.routes";
+import trekAlbumRoutes from "../modules/trek-album/trek-album.routes";
 import companyDocumentRoutes from "../modules/company-document/company-document.routes";
 import teamMemberRoutes from "../modules/team-member/team-member.routes";
 import testimonialRoutes from "../modules/testimonial/testimonial.routes";
 import destinationRoutes from "../modules/destination/destination.routes";
 import activityRoutes from "../modules/activity/activity.routes";
 import packageRoutes from "../modules/package/package.routes";
+import bookingOptionsRoutes from "../modules/booking-options/booking-options.routes";
 import bookingRoutes from "../modules/booking/booking.routes";
+import sitePageRoutes from "../modules/site-page/site-page.routes";
+import cacheRefreshRoutes from "../modules/cache-refresh/cache-refresh.routes";
 
 const router = Router();
 
@@ -52,6 +56,7 @@ router.use("/global-categories", globalCategoryRoutes);
 router.use("/global-settings", globalSettingRoutes);
 router.use("/redirects", redirectManagerRoutes);
 router.use("/contacts", contactMessageRoutes);
+router.use("/trek-albums", trekAlbumRoutes);
 router.use("/company-documents", companyDocumentRoutes);
 router.use("/team-members", teamMemberRoutes);
 router.use("/testimonials", testimonialRoutes);
@@ -59,5 +64,8 @@ router.use("/destinations", destinationRoutes);
 router.use("/activities", activityRoutes);
 router.use("/packages", packageRoutes);
 router.use("/bookings", bookingRoutes);
+router.use("/booking-options", bookingOptionsRoutes);
+router.use("/site-pages", sitePageRoutes);
+router.use("/cache-refresh", cacheRefreshRoutes);
 
 export default router;

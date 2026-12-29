@@ -40,6 +40,8 @@ export interface Booking {
   balance: number;
   paymentState: PaymentState;
   paymentChoice: "DEPOSIT" | "FULL";
+  /** The percentage chosen. Null when paying in full, and on bookings from before there was a choice. */
+  depositPercent: number | null;
   payNow: number;
   fullName: string;
   email: string;

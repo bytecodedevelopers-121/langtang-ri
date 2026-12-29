@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { FormSection } from "@/components/form/FormSection";
 import { FormShell } from "@/components/form/FormShell";
 import { MediaUrlField } from "@/components/media/MediaUrlField";
+import { packageHooks } from "@/hooks/queries/usePackages";
 import type { Testimonial, TestimonialFormValues } from "@/types/testimonial";
 
 const schema = z
@@ -18,7 +19,8 @@ const schema = z
     rating: z.string(),
     photoUrl: z.string(),
     videoUrl: z.string().trim(),
-      isActive: z.boolean(),
+    packageId: z.string(),
+    isActive: z.boolean(),
   })
   .refine((values) => values.quote || values.videoUrl, { path: ["quote"], message: "Add a written review, a video link, or both" });
 
@@ -32,7 +34,14 @@ interface TestimonialFormProps {
   submitLabel: string;
 }
 
+/** Every package, plus the saved choice while the list is loading or can't be seen. */
+function toOptions(packages: { id: string; name: string; isActive: boolean }[], saved?: { id: string; name: string } | null) {
+  const options = packages.map(({ id, name, isActive }) => ({ value: id, label: isActive ? name : `${name} (hidden)` }));
+  return saved && !packages.some(({ id }) => id === saved.id) ? [{ value: saved.id, label: saved.name }, ...options] : options;
+}
+
 export function TestimonialForm({ defaultValues, onSubmit, submitLabel }: TestimonialFormProps) {
+  const packages = packageHooks.useEverything();
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -42,6 +51,7 @@ export function TestimonialForm({ defaultValues, onSubmit, submitLabel }: Testim
       rating: defaultValues?.rating ? String(defaultValues.rating) : "",
       videoUrl: defaultValues?.videoUrl ?? "",
       photoUrl: defaultValues?.photoUrl ?? "",
+      packageId: defaultValues?.packageId ?? "",
       isActive: defaultValues?.isActive ?? true,
     },
   });
@@ -55,6 +65,7 @@ export function TestimonialForm({ defaultValues, onSubmit, submitLabel }: Testim
       rating: values.rating ? Number(values.rating) : null,
       photoUrl: values.photoUrl || null,
       videoUrl: values.videoUrl || null,
+      packageId: values.packageId || null,
     });
 
   return (
@@ -63,6 +74,21 @@ export function TestimonialForm({ defaultValues, onSubmit, submitLabel }: Testim
           <Input id="name" label="Name" required error={errors.name?.message} {...register("name")} />
           <Input id="role" label="Country or role" required error={errors.role?.message} {...register("role")} />
           <Select id="rating" label="Stars given" placeholder="No rating" options={RATINGS} {...register("rating")} />
+          {/* Controlled, so a saved choice still shows when its options arrive later. */}
+          <Controller
+            name="packageId"
+            control={control}
+            render={({ field }) => (
+              <Select
+                id="packageId"
+                label="Package"
+                placeholder="None: about the company"
+                hint={packages.isError ? "The packages could not be loaded. You need permission to see them." : "The review shows on this package’s page."}
+                options={toOptions(packages.data ?? [], defaultValues?.package)}
+                {...field}
+              />
+            )}
+          />
           <div className="sm:col-span-2">
             <Textarea id="quote" label="Written review" rows={6} error={errors.quote?.message} {...register("quote")} />
           </div>
@@ -83,7 +109,7 @@ export function TestimonialForm({ defaultValues, onSubmit, submitLabel }: Testim
               render={({ field }) => (
                 <MediaUrlField
                   label="Traveller's photo"
-                  hint="Optional. Square, at least 130 × 130 px. Without one, their first initial is shown."
+                  hint="Optional. Upright, about 640 × 800 px, with the face in the middle: it shows large on the package page, and as a small circle elsewhere."
                   value={field.value}
                   onChange={field.onChange}
                   error={errors.photoUrl?.message}

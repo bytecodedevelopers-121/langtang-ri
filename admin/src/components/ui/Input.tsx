@@ -13,6 +13,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { label, error, hint, leftIcon, rightIcon, disabled, required, className, id, ...rest },
   ref,
 ) {
+  const noteId = id && (error || hint) ? `${id}-note` : undefined;
   return (
     <div>
       {label && (
@@ -31,6 +32,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           ref={ref}
           id={id}
           disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={noteId}
           className={cn(
             "w-full rounded-lg border px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400",
             "outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30",
@@ -49,9 +52,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         )}
       </div>
       {error ? (
-        <p className="mt-1.5 text-xs text-red-600">{error}</p>
+        <p id={noteId} className="mt-1.5 text-xs text-red-600">{error}</p>
       ) : hint ? (
-        <p className="mt-1.5 text-xs text-gray-500">{hint}</p>
+        <p id={noteId} className="mt-1.5 text-xs text-gray-500">{hint}</p>
       ) : null}
     </div>
   );

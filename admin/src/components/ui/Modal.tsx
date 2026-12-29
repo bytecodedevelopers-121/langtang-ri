@@ -42,8 +42,9 @@ export function Modal({ isOpen, onClose, title, size = "md", children, footer }:
       <div
         role="dialog"
         aria-modal="true"
+        aria-label={title}
         className={cn(
-          "relative z-10 flex max-h-[90vh] w-full flex-col rounded-xl bg-white shadow-xl",
+          "section-in relative z-10 flex max-h-[90vh] w-full flex-col rounded-xl bg-white shadow-xl",
           SIZE_MAP[size],
         )}
       >

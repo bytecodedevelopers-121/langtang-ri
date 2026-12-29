@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { sampleBookingOptions as options } from "../data/sample-booking-options";
-import { priceOn, quote } from "./quote";
+import { groupPricesOn, groupRates, priceOn, quote } from "./quote";
 
-const base = { price: 1225, travelers: 2, addOnIds: [], promoPercent: 0, payment: "deposit" as const, options };
+const base = { price: 1225, groupPrices: [], travelers: 2, addOnIds: [], promoPercent: 0, payment: 20, options };
 
 describe("priceOn", () => {
   it("uses the departure's own price, and the package price on any other date", () => {
@@ -26,6 +26,34 @@ describe("quote", () => {
 
   it("lowers the rate for groups, and leaves no balance when paid in full", () => {
     expect([3, 4, 6, 7].map((travelers) => quote({ ...base, travelers }).rate)).toEqual([1225, 1163.75, 1163.75, 1102.5]);
-    expect(quote({ ...base, payment: "full" })).toMatchObject({ payNow: 2450, cardFee: 98, dueNow: 2548, balance: 0 });
+    expect(quote({ ...base, payment: null })).toMatchObject({ payNow: 2450, cardFee: 98, dueNow: 2548, balance: 0 });
+  });
+
+  it("works out a smaller deposit", () => {
+    expect(quote({ ...base, payment: 10 })).toMatchObject({ total: 2450, payNow: 245, cardFee: 10, dueNow: 255, balance: 2205 });
+  });
+});
+
+describe("groupRates", () => {
+  it("lists every size of group, and nothing without discounts", () => {
+    expect(groupRates(1000, options, [])).toEqual([{ size: "1–3 travelers", rate: 1000 }, { size: "4–6 travelers", rate: 950 }, { size: "7–10 travelers", rate: 900 }]);
+    expect(groupRates(1000, { ...options, groupDiscounts: [{ minTravelers: 2, percent: 5 }, { minTravelers: 10, percent: 8 }] }, []).map(({ size }) => size)).toEqual(["1 traveler", "2–9 travelers", "10 travelers"]);
+    expect(groupRates(1000, { ...options, groupDiscounts: [] }, [])).toEqual([]);
+  });
+});
+
+describe("a package's own group prices", () => {
+  const groupPrices = [{ minPeople: 2, maxPeople: 3, price: 1200, offerPrice: 1100 }, { minPeople: 4, maxPeople: 6, price: 1000, offerPrice: null }];
+
+  it("replace the group discounts, and the last one holds for larger groups", () => {
+    expect([1, 2, 3, 4, 8].map((travelers) => quote({ ...base, groupPrices, travelers }).rate)).toEqual([1225, 1100, 1100, 1000, 1000]);
+    expect(groupRates(1225, options, groupPrices)).toEqual([{ size: "1 traveler", rate: 1225 }, { size: "2–3 travelers", rate: 1100 }, { size: "4–10 travelers", rate: 1000 }]);
+  });
+
+  it("don't apply on a departure with its own price", () => {
+    const departures = [{ startDate: "2027-01-17", hasOwnPrice: true }, { startDate: "2027-01-24", hasOwnPrice: false }];
+    expect(groupPricesOn("2027-01-17", groupPrices, departures)).toEqual([]);
+    expect(groupPricesOn("2027-01-24", groupPrices, departures)).toBe(groupPrices);
+    expect(groupPricesOn("", groupPrices, departures)).toBe(groupPrices);
   });
 });

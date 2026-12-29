@@ -24,6 +24,7 @@ export const errorHandler = (
   } else if (err instanceof ApiError) {
     statusCode = err.statusCode;
     message = err.message;
+    fieldErrors = err.fieldErrors;
   } else if (err instanceof MulterError) {
     // Every upload route's multer instance throws this as a plain Error
     // subclass (no statusCode/status of its own) — left unhandled it fell

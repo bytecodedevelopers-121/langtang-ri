@@ -1,21 +1,29 @@
 import Image from "next/image";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
-import { routes } from "@/config/routes";
+import type { HomeSections } from "@/features/site-pages/types/home.types";
+import { CloudReveal } from "./CloudReveal";
 
-export function FinalCta() {
+/** Closes the home page, and only the home page. */
+export function FinalCta({ heading, image, buttonLabel, buttonLink, secondButtonLabel, secondButtonLink }: HomeSections["cta"]) {
   return (
-    <section className="pt-10 pb-16">
+    <section aria-labelledby="final-cta" className="pt-10 pb-16">
       <Container>
-        <div className="relative flex min-h-[475px] flex-col items-center justify-center overflow-hidden rounded-[40px] bg-ink px-6 py-16 text-center shadow-card">
-          <Image src="/images/home/cta-sunset.webp" alt="" fill sizes="(min-width: 1368px) 1320px, 100vw" className="object-cover" />
-          <div className="absolute inset-0 bg-black/20" />
-          <h2 className="relative max-w-[640px] font-display text-4xl leading-[1.22] text-white md:text-5xl">Your Route Is Waiting To Be Stamped.</h2>
-          <div className="relative mt-8 flex flex-wrap justify-center gap-[18px]">
-            <ButtonLink href={routes.packages} variant="light" arrow>View All Packages</ButtonLink>
-            <ButtonLink href={routes.contact} variant="ghost">Contact Us</ButtonLink>
+        <CloudReveal
+          className="flex min-h-[475px] flex-col items-center justify-center rounded-[40px] bg-ink px-6 py-16 text-center shadow-card"
+          background={
+            <>
+              <Image src={image} alt="" fill sizes="(min-width: 1368px) 1320px, 100vw" className="object-cover" />
+              <div className="absolute inset-0 bg-black/20" />
+            </>
+          }
+        >
+          <h2 id="final-cta" className="max-w-[640px] font-display text-4xl leading-[1.22] text-white [text-shadow:0_2px_24px_rgb(0_0_0/0.6)] md:text-5xl">{heading}</h2>
+          <div className="mt-8 flex flex-wrap justify-center gap-[18px]">
+            <ButtonLink href={buttonLink} variant="light" arrow>{buttonLabel}</ButtonLink>
+            <ButtonLink href={secondButtonLink} variant="ghost">{secondButtonLabel}</ButtonLink>
           </div>
-        </div>
+        </CloudReveal>
       </Container>
     </section>
   );

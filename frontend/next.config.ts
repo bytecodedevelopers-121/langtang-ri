@@ -9,9 +9,17 @@ function apiMediaPattern(): RemotePatterns {
   return [new URL("/files/public/**", apiUrl)];
 }
 
+/** Matches lib/env.ts, which can't be loaded here. */
+function adminOrigin(): string | null {
+  const isDevelopment = (process.env.NEXT_PUBLIC_APP_ENV ?? "development") === "development";
+  const value = process.env.ADMIN_URL?.trim() || (isDevelopment ? "http://localhost:5173" : "");
+  return value ? new URL(value).origin : null;
+}
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  // Only this site and the admin, which previews drafts, may show it in a frame.
+  { key: "Content-Security-Policy", value: ["frame-ancestors 'self'", adminOrigin()].filter(Boolean).join(" ") },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];

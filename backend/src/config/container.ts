@@ -57,6 +57,9 @@ import { CompanyDocumentController } from '../modules/company-document/company-d
 import { TeamMemberRepository } from '../modules/team-member/team-member.repository';
 import { TeamMemberService } from '../modules/team-member/team-member.service';
 import { TeamMemberController } from '../modules/team-member/team-member.controller';
+import { TrekAlbumRepository } from '../modules/trek-album/trek-album.repository';
+import { TrekAlbumService } from '../modules/trek-album/trek-album.service';
+import { TrekAlbumController } from '../modules/trek-album/trek-album.controller';
 import { TestimonialRepository } from '../modules/testimonial/testimonial.repository';
 import { TestimonialService } from '../modules/testimonial/testimonial.service';
 import { TestimonialController } from '../modules/testimonial/testimonial.controller';
@@ -69,12 +72,19 @@ import { ActivityController } from '../modules/activity/activity.controller';
 import { PackageRepository } from '../modules/package/package.repository';
 import { PackageService } from '../modules/package/package.service';
 import { PackageController } from '../modules/package/package.controller';
+import { BookingOptionsRepository } from '../modules/booking-options/booking-options.repository';
+import { BookingOptionsService } from '../modules/booking-options/booking-options.service';
+import { BookingOptionsController } from '../modules/booking-options/booking-options.controller';
 import { BookingRepository } from '../modules/booking/booking.repository';
 import { BookingService } from '../modules/booking/booking.service';
 import { BookingController } from '../modules/booking/booking.controller';
 import { AnalyticsService } from '../modules/analytics/analytics.service';
 import { AnalyticsController } from '../modules/analytics/analytics.controller';
 import prisma from './prisma';
+import { CacheRefreshController, CacheRefreshRepository, CacheRefreshService } from '../modules/cache-refresh';
+import { SitePageController, SitePageRepository, SitePageService } from '../modules/site-page';
+import { setFrontendRefresh } from '../lib/revalidate-frontend';
+import env from './env';
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 const authRepository = new AuthRepository(prisma);
@@ -203,8 +213,25 @@ const packageService = new PackageService(packageRepository);
 export const packageController = new PackageController(packageService);
 
 // ─── Booking ──────────────────────────────────────────────────────────────
+const bookingOptionsService = new BookingOptionsService(new BookingOptionsRepository(prisma));
+export const bookingOptionsController = new BookingOptionsController(bookingOptionsService);
 const bookingRepository = new BookingRepository(prisma);
-const bookingService = new BookingService(bookingRepository, packageService);
+const bookingService = new BookingService(bookingRepository, packageService, bookingOptionsService);
 export const bookingController = new BookingController(bookingService);
+
+// ─── Trek album ──────────────────────────────────────────────────────────────
+const trekAlbumRepository = new TrekAlbumRepository(prisma);
+const trekAlbumService = new TrekAlbumService(trekAlbumRepository, filesService);
+export const trekAlbumController = new TrekAlbumController(trekAlbumService);
+
+// ─── Website cache ───────────────────────────────────────────────────────────
+export const cacheRefreshService = new CacheRefreshService(new CacheRefreshRepository(prisma), { url: env.PUBLIC_SITE_URL, secret: env.REVALIDATION_SECRET });
+export const cacheRefreshController = new CacheRefreshController(cacheRefreshService);
+setFrontendRefresh(cacheRefreshService.request);
+
+// ─── Site page ────────────────────────────────────────────────────────────────
+const sitePageRepository = new SitePageRepository(prisma);
+const sitePageService = new SitePageService(sitePageRepository, cacheRefreshService);
+export const sitePageController = new SitePageController(sitePageService);
 
 // ─── Add new modules above this line ─────────────────────────────────────────

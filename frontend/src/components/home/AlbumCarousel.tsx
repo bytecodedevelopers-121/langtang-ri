@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import type { TrekAlbum } from "@/features/albums/types/album.types";
+import type { HomeSections } from "@/features/site-pages/types/home.types";
 import { useScrollCarousel } from "@/hooks/useScrollCarousel";
 import { AlbumCard } from "./AlbumCard";
 import { AlbumViewer } from "./AlbumViewer";
@@ -11,7 +12,7 @@ import { AlbumViewer } from "./AlbumViewer";
 const pagerButton =
   "grid size-11 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-dark disabled:border disabled:border-line disabled:bg-white disabled:text-muted";
 
-export function AlbumCarousel({ albums }: { albums: TrekAlbum[] }) {
+export function AlbumCarousel({ albums, heading, intro }: HomeSections["albums"] & { albums: TrekAlbum[] }) {
   const { ref, index, stops, visible, goTo } = useScrollCarousel<HTMLUListElement>();
   const [open, setOpen] = useState<TrekAlbum | null>(null);
   const last = Math.min(index + visible, albums.length);
@@ -19,9 +20,7 @@ export function AlbumCarousel({ albums }: { albums: TrekAlbum[] }) {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <SectionHeading title="Images from the Trek" align="left">
-          Explore curated photo albums shared by our trekkers across the Himalayas. Click any album to view all expedition photos and stories.
-        </SectionHeading>
+        <SectionHeading title={heading} align="left">{intro}</SectionHeading>
         <div className="flex items-center gap-3">
           <p aria-live="polite" className="mr-1 text-xs">
             Showing {last > index + 1 ? `${index + 1}–${last}` : last} of {albums.length} Albums
