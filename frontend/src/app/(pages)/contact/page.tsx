@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { ContactDetails } from "@/components/contact/ContactDetails";
 import { ContactForm } from "@/components/contact/ContactForm";
 import { OfficeMap } from "@/components/contact/OfficeMap";
@@ -7,11 +6,9 @@ import { Container } from "@/components/ui/Container";
 import { routes } from "@/config/routes";
 import { countries } from "@/features/bookings/data/countries";
 import { getSiteSettings } from "@/features/site-settings/api/get-site-settings";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Get In Touch",
-  description: "Ask Langtang Ri Trekking & Expedition about a trek, tour or expedition. Send a message, call, or visit our office in Kathmandu.",
-};
+export const generateMetadata = () => fixedPageMetadata("/contact");
 
 export default async function ContactPage() {
   const settings = await getSiteSettings();

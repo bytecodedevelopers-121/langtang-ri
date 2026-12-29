@@ -287,6 +287,28 @@ describe('private preview', () => {
   });
 });
 
+describe('page SEO', () => {
+  it('is saved for one page at a time, and emptied texts are gone', async () => {
+    await prisma.pageSeo.deleteMany();
+    const save = (body: object, as: Person | undefined = 'publisher') => call('PUT', '/page-seo', { as, body });
+    const team = { path: '/team', metaTitle: ' Our guides ', metaDescription: '' };
+    expect((await call('PUT', '/page-seo', { body: team })).status).toBe(401);
+    expect((await save(team, 'editor')).status).toBe(403);
+    for (const path of ['team', '//evil.test', '/a b', '/team?x=1', '/Team', '/']) expect((await save({ ...team, path })).status, path).toBe(400);
+    expect((await save({ ...team, metaTitle: 'a'.repeat(121) })).status).toBe(400);
+
+    expect((await save(team)).status).toBe(200);
+    await save({ path: '/destinations/nepal', metaTitle: null, metaDescription: 'Treks in Nepal' });
+    expect((await call('GET', '/page-seo')).body.data).toEqual([
+      { path: '/destinations/nepal', metaTitle: null, metaDescription: 'Treks in Nepal' },
+      { path: '/team', metaTitle: 'Our guides', metaDescription: null },
+    ]);
+    await save({ path: '/team', metaTitle: '  ', metaDescription: null });
+    await save({ path: '/destinations/nepal', metaTitle: null, metaDescription: null });
+    expect((await call('GET', '/page-seo')).body.data).toEqual([]);
+  });
+});
+
 describe('refreshing the website', () => {
   let website: Server;
   let answer = 200;

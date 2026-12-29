@@ -1,14 +1,6 @@
 import { z } from 'zod';
+import { optionalText } from '../../../common/dto/zod-helpers';
 import { PackageBasicsDto } from './create-package.dto';
-
-/** Empty text is saved as nothing, so that the website falls back to its own. */
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .transform((text) => text || null);
 
 /** Only when editing: a new package gets its address from its name. */
 const PackageSeoDto = z.object({

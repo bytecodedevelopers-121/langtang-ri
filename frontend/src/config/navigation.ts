@@ -55,5 +55,4 @@ export const defaultNavigation: NavLink[] = [
     ],
   },
   { label: "Get in Touch", href: routes.contact },
-  { label: "Search", href: routes.search },
 ];

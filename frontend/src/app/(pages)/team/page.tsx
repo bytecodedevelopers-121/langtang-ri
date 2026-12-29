@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
 import { PageHero } from "@/components/sections/PageHero";
 import { TeamMemberCard } from "@/components/team/TeamMemberCard";
 import { Container } from "@/components/ui/Container";
 import { routes } from "@/config/routes";
 import { getTeam } from "@/features/team/api/get-team";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Our Team",
-  description: "Meet the guides, climbing leaders and office staff of Langtang Ri Trekking & Expedition who plan and lead your trip in the Himalayas.",
-};
+export const generateMetadata = () => fixedPageMetadata("/team");
 
 export default async function TeamPage() {
   const team = await getTeam();

@@ -14,3 +14,12 @@ export const booleanQueryParam = z
     return val;
   }, z.boolean())
   .optional();
+
+/** Empty text is saved as nothing, so that the website falls back to its own. */
+export const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((text) => text || null);

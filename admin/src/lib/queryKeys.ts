@@ -65,6 +65,8 @@ export const queryKeys = {
 
   bookingOptions: ["booking-options"] as const,
 
+  pageSeo: ["page-seo"] as const,
+
   // contacts
   contacts: {
     all: ["contacts"] as const,

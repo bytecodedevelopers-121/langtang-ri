@@ -1,15 +1,12 @@
-import type { Metadata } from "next";
 import { CustomTripForm } from "@/components/custom-trip/CustomTripForm";
 import { BreadcrumbBar } from "@/components/sections/BreadcrumbBar";
 import { Container } from "@/components/ui/Container";
 import { routes } from "@/config/routes";
 import { countries } from "@/features/bookings/data/countries";
 import { getPackages } from "@/features/packages/api/get-packages";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Custom Trip",
-  description: "Tell us your dates, group and budget, and we’ll plan a private trek or tour in the Himalayas around you.",
-};
+export const generateMetadata = () => fixedPageMetadata("/custom-trip");
 
 export default async function CustomTripPage() {
   const activities = (await getPackages()).map(({ activity }) => activity.name);

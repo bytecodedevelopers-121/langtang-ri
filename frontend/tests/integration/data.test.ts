@@ -517,6 +517,38 @@ describe("weather", () => {
   });
 });
 
+describe("search engine texts of a fixed page", () => {
+  it("come from the admin, each empty part from the website", async () => {
+    const { fixedPageMetadata } = await import("@/lib/seo/page-metadata");
+    fetchMock.mockResolvedValueOnce(ok([{ path: "/team", metaTitle: "Our guides", metaDescription: null }]));
+    expect(await fixedPageMetadata("/team")).toEqual({ title: "Our guides", description: expect.stringContaining("Meet the guides") });
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect(await fixedPageMetadata("/team")).toMatchObject({ title: "Our Team" });
+  });
+});
+
+describe("Google's codes in the settings", () => {
+  it("are used only when they look right", async () => {
+    const { getSiteSettings } = await import("@/features/site-settings/api/get-site-settings");
+    fetchMock.mockResolvedValueOnce(ok({ google_analytics_id: "G-AB12CD34EF", google_site_verification: '<meta name="google-site-verification" content="abc_DEF-1234567890" />' }));
+    expect(await getSiteSettings()).toMatchObject({ googleAnalyticsId: "G-AB12CD34EF", googleVerification: "abc_DEF-1234567890" });
+    fetchMock.mockResolvedValueOnce(ok({ google_analytics_id: '");alert(1)//', google_site_verification: "<script>" }));
+    const settings = await getSiteSettings();
+    for (const key of ["googleAnalyticsId", "googleVerification"]) expect(settings).not.toHaveProperty(key);
+  });
+});
+
+describe("regions", () => {
+  it("list the packages placed in them", async () => {
+    const { getRegions, getRegionsWithPackages } = await import("@/features/regions/api/get-regions");
+    fetchMock.mockRejectedValue(new Error("offline"));
+    expect((await getRegions()).find(({ slug }) => slug === "mustang")?.packages.map(({ slug }) => slug)).toEqual(["upper-mustang"]);
+    const regions = await getRegionsWithPackages();
+    expect(regions.map(({ slug }) => slug)).not.toContain("humla");
+    expect(regions[0]!.packages.length).toBeGreaterThanOrEqual(regions.at(-1)!.packages.length);
+  });
+});
+
 describe("an address without a page", () => {
   /** Next's functions end the page by throwing; the digest says how. */
   const open = async (path: string) => {

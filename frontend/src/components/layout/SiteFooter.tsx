@@ -11,6 +11,7 @@ import { siteConfig } from "@/config/site";
 import { getFeaturedPackages } from "@/features/packages/api/get-packages";
 import { getFooterAssociations } from "@/features/site-pages/api/get-footer-associations";
 import type { SiteSettings } from "@/features/site-settings/types/site-settings.types";
+import { CookieSettingsButton } from "./CookieNotice";
 import { FooterLinks } from "./FooterLinks";
 
 const quickLinks = [
@@ -32,7 +33,7 @@ function ContactRow({ icon: Icon, children }: { icon: LucideIcon; children: Reac
   );
 }
 
-export async function SiteFooter({ settings }: { settings: SiteSettings }) {
+export async function SiteFooter({ settings, hasCookieChoice }: { settings: SiteSettings; hasCookieChoice: boolean }) {
   const { email, phone, address, openingHours, socialLinks } = settings;
   const [featured, associations] = await Promise.all([getFeaturedPackages(), getFooterAssociations()]);
   const packages = featured.slice(0, 7);
@@ -92,6 +93,7 @@ export async function SiteFooter({ settings }: { settings: SiteSettings }) {
         <ul className="mt-8 flex text-sm lg:justify-end">
           <li><Link href={routes.privacy} prefetch={false} className="hover:text-brand">Privacy Policy</Link></li>
           <li className="ml-3 border-l border-body pl-3"><Link href={routes.terms} prefetch={false} className="hover:text-brand">Terms &amp; Conditions</Link></li>
+          {hasCookieChoice && <li className="ml-3 border-l border-body pl-3"><CookieSettingsButton /></li>}
         </ul>
 
         <div className="mt-3.5 flex flex-col gap-6 border-t border-muted pt-4 md:flex-row md:items-center md:justify-between">

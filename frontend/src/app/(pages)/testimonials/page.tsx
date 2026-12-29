@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { PageHero } from "@/components/sections/PageHero";
 import { TestimonialCard } from "@/components/testimonials/TestimonialCard";
 import { VideoGrid } from "@/components/testimonials/VideoGrid";
@@ -6,11 +5,9 @@ import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { routes } from "@/config/routes";
 import { getTestimonials, getVideoTestimonials } from "@/features/testimonials/api/get-testimonials";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Testimonials",
-  description: "Watch and read what travellers say about trekking in Nepal, Tibet and Bhutan with Langtang Ri Trekking & Expedition.",
-};
+export const generateMetadata = () => fixedPageMetadata("/testimonials");
 
 export default async function TestimonialsPage() {
   const [videos, reviews] = await Promise.all([getVideoTestimonials(), getTestimonials()]);

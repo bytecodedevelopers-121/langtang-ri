@@ -33,6 +33,11 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     return isProduction ? undefined : SAMPLE_CONTACT[key];
   };
 
+  // Whoever pasted Google's whole tag meant the code inside it.
+  const verification = text("google_site_verification");
+  const code = verification?.match(/content=["']([^"']+)["']/)?.[1] ?? verification;
+  const analyticsId = text("google_analytics_id");
+
   return {
     email: text("email"),
     phone: text("phone"),
@@ -43,5 +48,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       const href = text(key);
       return href?.startsWith("https://") ? [{ label, href }] : [];
     }),
+    ...(analyticsId && /^G-[A-Z0-9]{4,20}$/.test(analyticsId) && { googleAnalyticsId: analyticsId }),
+    ...(code && /^[\w-]{10,100}$/.test(code) && { googleVerification: code }),
   };
 }

@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
 import { BreadcrumbBar } from "@/components/sections/BreadcrumbBar";
 import { Container } from "@/components/ui/Container";
 import { AlbumForm } from "@/components/upload-images/AlbumForm";
 import { routes } from "@/config/routes";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Share Your Trek Album",
-  description: "Trekked with Langtang Ri? Send us your photos and story for our Trekker Gallery.",
-};
+export const generateMetadata = () => fixedPageMetadata("/upload-images");
 
 // The list of years has to move on.
 export const revalidate = 86400;

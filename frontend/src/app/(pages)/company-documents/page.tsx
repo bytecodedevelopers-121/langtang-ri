@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
 import { DocumentGrid } from "@/components/company-documents/DocumentGrid";
 import { PageHero } from "@/components/sections/PageHero";
 import { Container } from "@/components/ui/Container";
 import { routes } from "@/config/routes";
 import { getCompanyDocuments } from "@/features/company-documents/api/get-company-documents";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Certificates & Documents",
-  description: "The registrations, licences and memberships behind Langtang Ri Trekking & Expedition. Open any document to see it in full.",
-};
+export const generateMetadata = () => fixedPageMetadata("/company-documents");
 
 export default async function CompanyDocumentsPage() {
   const documents = await getCompanyDocuments();

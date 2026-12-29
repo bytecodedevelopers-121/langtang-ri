@@ -12,6 +12,7 @@ import { DashboardLayout } from "@/components/common/layout";
 
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 const ForbiddenPage = lazy(() => import("@/pages/ForbiddenPage"));
+const SeoPage = lazy(() => import("@/pages/website/SeoPage"));
 const PageEditorPage = lazy(() => import("@/pages/website/PageEditorPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
@@ -246,7 +247,10 @@ export const router = createBrowserRouter([
 
                   {
                     element: <PermissionRoute permission="read:website" />,
-                    children: [{ path: "website/:key", element: withSuspense(<PageEditorPage />) }],
+                    children: [
+                      { path: "website/:key", element: withSuspense(<PageEditorPage />) },
+                      { path: "seo", element: withSuspense(<SeoPage />) },
+                    ],
                   },
                   {
                     element: <PermissionRoute permission="read:menu" />,

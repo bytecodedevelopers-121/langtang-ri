@@ -72,6 +72,9 @@ import { ActivityController } from '../modules/activity/activity.controller';
 import { PackageRepository } from '../modules/package/package.repository';
 import { PackageService } from '../modules/package/package.service';
 import { PackageController } from '../modules/package/package.controller';
+import { PageSeoRepository } from '../modules/page-seo/page-seo.repository';
+import { PageSeoService } from '../modules/page-seo/page-seo.service';
+import { PageSeoController } from '../modules/page-seo/page-seo.controller';
 import { BookingOptionsRepository } from '../modules/booking-options/booking-options.repository';
 import { BookingOptionsService } from '../modules/booking-options/booking-options.service';
 import { BookingOptionsController } from '../modules/booking-options/booking-options.controller';
@@ -213,6 +216,8 @@ const packageService = new PackageService(packageRepository);
 export const packageController = new PackageController(packageService);
 
 // ─── Booking ──────────────────────────────────────────────────────────────
+export const pageSeoController = new PageSeoController(new PageSeoService(new PageSeoRepository(prisma)));
+
 const bookingOptionsService = new BookingOptionsService(new BookingOptionsRepository(prisma));
 export const bookingOptionsController = new BookingOptionsController(bookingOptionsService);
 const bookingRepository = new BookingRepository(prisma);

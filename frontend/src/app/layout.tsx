@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { Analytics } from "@/components/layout/Analytics";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { siteConfig } from "@/config/site";
@@ -8,7 +9,7 @@ import { env, isProduction } from "@/lib/env";
 import { fraunces, inter, jakarta, playfair } from "@/lib/fonts";
 import { organizationJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   metadataBase: new URL(env.SITE_URL),
   title: { default: siteConfig.title, template: `%s | ${siteConfig.shortName}` },
   description: siteConfig.description,
@@ -18,10 +19,17 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
+export async function generateMetadata(): Promise<Metadata> {
+  const { googleVerification } = await getSiteSettings();
+  return { ...metadata, ...(googleVerification && { verification: { google: googleVerification } }) };
+}
+
 export const viewport: Viewport = { themeColor: "#0f172a" };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const settings = await getSiteSettings();
+  // Visits to a test site shouldn't count.
+  const analyticsId = isProduction ? settings.googleAnalyticsId : undefined;
 
   return (
     <html lang="en" className={`${inter.variable} ${fraunces.variable} ${playfair.variable} ${jakarta.variable}`}>
@@ -32,7 +40,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd(settings)) }} />
         <SiteHeader />
         <main id="main" className="grow">{children}</main>
-        <SiteFooter settings={settings} />
+        <SiteFooter settings={settings} hasCookieChoice={Boolean(analyticsId)} />
+        {analyticsId && <Analytics id={analyticsId} />}
       </body>
     </html>
   );

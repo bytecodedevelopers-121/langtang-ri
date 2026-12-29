@@ -1,15 +1,12 @@
-import type { Metadata } from "next";
 import { DestinationCard } from "@/components/destinations/DestinationCard";
 import { PageHero } from "@/components/sections/PageHero";
 import { Container } from "@/components/ui/Container";
 import { routes } from "@/config/routes";
 import { getDestinations } from "@/features/destinations/api/get-destinations";
 import { getPackages } from "@/features/packages/api/get-packages";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Destinations",
-  description: "Choose where to go next: guided treks, tours and expeditions across the Himalayas with Langtang Ri Trekking & Expedition.",
-};
+export const generateMetadata = () => fixedPageMetadata("/destinations");
 
 export default async function DestinationsPage() {
   const [destinations, packages] = await Promise.all([getDestinations(), getPackages()]);

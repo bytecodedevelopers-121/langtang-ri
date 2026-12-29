@@ -71,6 +71,14 @@ name and the start of the overview. Changing the address of a package or a blog 
 (`frontend/src/lib/seo/redirect-or-not-found.ts`). While the API can't be reached, the live site answers such an address
 with an error instead of "not found", so that search engines don't drop a page.
 
+**SEO** in the admin has the title and description of every page without an editor of its own: the lists, forms, destinations
+and regions. Their standard texts are in `frontend/src/config/page-seo.ts`, with a copy in the admin that must stay the same.
+For Google, add two text settings under Global Settings: `google_analytics_id` (starts with `G-`; counts visits on the live
+site only, and only of visitors who accept the cookie notice that then appears) and `google_site_verification` (the code, or the whole tag, from Search Console).
+
+A region's page (`/regions/langtang`) shows the packages placed in that region on the map. Regions without packages are left
+out of the list and the sitemap.
+
 Packages each belong to one destination and one activity, so add those first. Hiding a destination or activity hides its
 packages too, and neither can be deleted while packages use it. Packages ticked "Feature" show on the home page and in
 the footer; until any are ticked, the first twelve show.

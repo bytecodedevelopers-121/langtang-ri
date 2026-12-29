@@ -63,6 +63,7 @@ export const PATHS = {
   PACKAGE_CREATE: "/packages/create",
   PACKAGE_DETAIL: (id: string) => `/packages/${id}`,
 
+  SEO: "/seo",
   SITE_PAGE: (key: string) => `/website/${key}`,
 
   MENU_TYPES: "/menu-types",

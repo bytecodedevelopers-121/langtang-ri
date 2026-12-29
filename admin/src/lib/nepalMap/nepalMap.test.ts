@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import backendRegions from "../../../../backend/src/modules/package/map-regions.ts?raw";
+import websiteSeo from "../../../../frontend/src/config/page-seo.ts?raw";
+import adminSeo from "../../constants/PAGE_SEO.ts?raw";
 import websiteProjection from "../../../../frontend/src/features/regions/lib/map-projection.ts?raw";
 import websiteRegions from "../../../../frontend/src/features/regions/data/map-regions.ts?raw";
 import { formatCoordinates, isInNepal, parseCoordinates } from "./coordinates";
@@ -8,6 +10,8 @@ import { mapRegions } from "./map-regions";
 import adminProjection from "./map-projection.ts?raw";
 import adminRegions from "./map-regions.ts?raw";
 import { regionAt } from "./regionAt";
+
+it("shows the same search engine texts as the website uses", () => expect(adminSeo).toBe(websiteSeo));
 
 describe("map of Nepal", () => {
   it("is the same in the admin, the website and the backend", () => {

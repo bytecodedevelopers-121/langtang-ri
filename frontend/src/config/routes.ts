@@ -1,6 +1,6 @@
 /**
  * Every internal address used on the site. These have pages so far: `home`, `about`, `companyDocuments`, `awards`,
- * `managingDirector`, `team`, `testimonials`, `destinations`, `destination`, `packages` (with `experience` and
+ * `managingDirector`, `team`, `testimonials`, `destinations`, `destination`, `regions`, `region`, `packages` (with `experience` and
  * `experiences`), `package`, `blog`, `blogPost`, `terms`, `privacy`, `travelInsurance`, `permits`, `exclusiveVehicles`, `contact`, `customTrip` and `uploadImages`. `permits` and `exclusiveVehicles` are left out of the live site until their content is confirmed, and `book` leads to `contact` until staff open booking. The rest show the "not ready yet" page until each one is built.
  */
 export const routes = {
@@ -34,7 +34,6 @@ export const routes = {
   contact: "/contact",
   customTrip: "/custom-trip",
   uploadImages: "/upload-images",
-  search: "/search",
   privacy: "/privacy-policy",
   terms: "/terms-and-conditions",
   travelInsurance: "/travel-insurance",
