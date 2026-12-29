@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckedForm } from "@/components/forms/CheckedForm";
 import { Field, lightLabels, TextArea, TextInput, tintedFields } from "@/components/forms/fields";
 import { FormSaved } from "@/components/forms/FormSaved";
 import { PersonFields } from "@/components/forms/PersonFields";
@@ -29,7 +30,7 @@ export function ContactForm({ countries }: { countries: Country[] }) {
   }
 
   return (
-    <form onSubmit={submit} className={`${tintedFields} ${lightLabels}`}>
+    <CheckedForm onSubmit={submit} className={`${tintedFields} ${lightLabels}`}>
       <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <PersonFields countries={countries} />
         <Field label="Subject" htmlFor="subject" className="sm:col-span-2">
@@ -40,6 +41,6 @@ export function ContactForm({ countries }: { countries: Country[] }) {
         </Field>
       </div>
       <div className="mt-8"><SubmitButton isSending={isSending} error={error}>Submit Message</SubmitButton></div>
-    </form>
+    </CheckedForm>
   );
 }

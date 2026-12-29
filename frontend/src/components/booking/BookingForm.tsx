@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { Suspense, useRef, useState, type ReactNode } from "react";
+import { captchaToken } from "@/components/forms/Captcha";
+import { CheckedForm } from "@/components/forms/CheckedForm";
 import { readPhone } from "@/components/forms/PhoneInput";
 import { createBooking, newSubmissionId } from "@/features/bookings/api/create-booking";
 import type { Country } from "@/features/bookings/data/countries";
@@ -65,8 +67,8 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
-  /** The last one that got no answer. Sent again unchanged, it is the same booking. */
-  const unanswered = useRef<{ content: string; id: string } | null>(null);
+  /** Sent again unchanged, it is the same booking: the first may have been saved although its answer got lost. */
+  const submission = useRef({ content: "", id: "" });
   const hasAddOns = options.addOns.length > 0;
 
   const isPrivate = wantsPrivate || open.length === 0;
@@ -83,10 +85,8 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
 
   const toggleAddOn = (id: string) => setAddOnIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
 
-  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (isSending) return;
-    const form = new FormData(event.currentTarget);
+  const submit = async (form: FormData) => {
+    if (isSending) return false;
     const text = (name: string) => String(form.get(name) ?? "").trim();
 
     setIsSending(true);
@@ -109,22 +109,20 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
       acceptsTerms: form.has("terms"),
     };
     const content = JSON.stringify(booking);
-    const submissionId = unanswered.current?.content === content ? unanswered.current.id : newSubmissionId();
-    const result = await createBooking({ ...booking, submissionId });
+    if (submission.current.content !== content) submission.current = { content, id: newSubmissionId() };
+    const result = await createBooking({ ...booking, submissionId: submission.current.id, captchaToken: captchaToken(form) });
     setIsSending(false);
     if ("error" in result) {
       setError(result.error);
-      unanswered.current = result.isUnanswered ? { content, id: submissionId } : null;
-      // It may have been saved, and its seats taken. Showing them as gone would stop the traveler from trying again.
-      if (result.isUnanswered) return;
-      // The seats or the price may have changed: show the latest. What was typed stays.
-      router.refresh();
+      // The seats or the price have changed: show the latest. What was typed stays. After any other error the booking may have been
+      // saved, and showing its own seats as gone would stop the traveler from trying again.
+      if (result.status === 404 || result.status === 409) router.refresh();
     } else setReference(result.reference);
   };
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,771fr)_minmax(0,493fr)] lg:gap-[52px]">
-      {reference ? <div className="min-w-0"><BookingSaved reference={reference} seats={departure ? travelers : 0} /></div> : <form onSubmit={submit} className="min-w-0 space-y-6 lg:space-y-9">
+      {reference ? <div className="min-w-0"><BookingSaved reference={reference} seats={departure ? travelers : 0} /></div> : <CheckedForm onSubmit={submit} className="min-w-0 space-y-6 lg:space-y-9">
         <TripStep
           rate={totals.rate}
           departures={departures}
@@ -144,7 +142,7 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
         <p role="alert" className="text-center text-body">
           {error && <strong className="block rounded-xl border border-amber bg-[#fdf8f2] p-4">{error}</strong>}
         </p>
-      </form>}
+      </CheckedForm>}
       <aside className="min-w-0">
         <div className="lg:sticky lg:top-[94px]">
           <BookingSummary item={item} price={price} groupPrices={groupPrices} facts={facts} isPrivate={isPrivate} date={date} travelers={travelers} payment={payment} options={options} totals={totals} />

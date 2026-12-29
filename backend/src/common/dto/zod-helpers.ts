@@ -23,3 +23,11 @@ export const optionalText = (max: number) =>
     .max(max)
     .nullable()
     .transform((text) => text || null);
+
+/** With its country code: "+977 984 1234567". The website's own check is in frontend/src/components/forms/field-problem.ts. */
+export const phoneNumber = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^\+?[0-9 ()-]+$/, 'Use digits, spaces, brackets and dashes only')
+  .refine((phone) => /^(\D*\d){6,18}\D*$/.test(phone), 'Enter a full phone number');

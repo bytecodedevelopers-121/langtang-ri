@@ -102,8 +102,14 @@ The logos under "We are associated with" are in the admin under Pages, Home, Ass
 
 The contact and custom trip forms both arrive in the admin under Contact Messages, where they can be filtered by type.
 Travellers send photo albums from `/upload-images`. They wait in the admin under Trek Albums, and show on the home page once published.
-All three forms alert the addresses in `ENQUIRY_ADMIN_EMAILS`. Leave `TURNSTILE_SECRET_KEY` empty for now: the website's
-forms don't send a captcha token yet, so setting it would make the API refuse them.
+All three forms alert the addresses in `ENQUIRY_ADMIN_EMAILS`. 
+
+These forms and the booking form have a captcha, Cloudflare Turnstile. On the live site, create a widget for its address at
+[dash.cloudflare.com](https://dash.cloudflare.com) and set both keys: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` for the website, before building it, and
+`TURNSTILE_SECRET_KEY` in `backend/.env`. With only the secret set, the API refuses every form. With neither, there is no captcha, and the
+live API says so when it starts.
+
+Mistakes in a form are explained under each field (`CheckedForm` and `field-problem.ts` in the website). The API checks everything again.
 
 The terms, privacy policy and travel insurance pages are written in the admin under Pages, with the addresses
 `terms-and-conditions`, `privacy-policy` and `travel-insurance`. Until one is published, development shows a draft and the live site a 404.

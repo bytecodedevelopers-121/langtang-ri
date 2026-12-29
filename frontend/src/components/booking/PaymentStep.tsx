@@ -6,7 +6,10 @@ import { checkPromoCode } from "@/features/bookings/api/check-promo-code";
 import type { BookingOptions, PaymentChoice, PromoCode } from "@/features/bookings/types/booking.types";
 import { formatUsd } from "@/lib/format";
 import { BookingStep } from "./BookingStep";
+import { Captcha } from "@/components/forms/Captcha";
+import { FieldProblem } from "@/components/forms/FieldProblem";
 import { TextInput } from "@/components/forms/fields";
+import { useProblemProps } from "@/components/forms/form-state";
 
 interface PaymentStepProps {
   number: number;
@@ -24,6 +27,7 @@ export function PaymentStep({ number, options, payment, onPayment, promo, onProm
   const [isChecking, setIsChecking] = useState(false);
   const [problem, setProblem] = useState("");
   const { deposits } = options;
+  const termsProblem = useProblemProps("terms");
 
   const applyCode = async () => {
     if (isChecking) return;
@@ -91,11 +95,12 @@ export function PaymentStep({ number, options, payment, onPayment, promo, onProm
       </div>}
 
       <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-[18px]">
-        <input type="checkbox" name="terms" required className="mt-0.5 size-4 shrink-0 accent-brand" />
+        <input type="checkbox" name="terms" required {...termsProblem} className="mt-0.5 size-4 shrink-0 accent-brand" />
         <span>
           I accept the <Link href={routes.terms} target="_blank" prefetch={false} className="text-brand-dark hover:underline">Terms &amp; Conditions</Link>, cancellation policy, and <Link href={routes.travelInsurance} target="_blank" prefetch={false} className="text-brand-dark hover:underline">travel insurance requirements</Link> for trekking in Nepal.
         </span>
       </label>
+      <FieldProblem name="terms" />
       <p className="mt-4 flex items-start gap-2.5 rounded-[10px] border border-[#2e7d32] bg-[#f9fff9] px-3 py-2.5 text-xs leading-[18px]">
         <ShieldCheck aria-hidden="true" strokeWidth={1.5} className="size-4.5 shrink-0 text-[#2e7d32]" />
         Nothing is charged now. We’ll contact you to confirm your trip and arrange the payment.
@@ -104,6 +109,7 @@ export function PaymentStep({ number, options, payment, onPayment, promo, onProm
       <p className="mt-4 flex items-center justify-between font-bold text-brand lg:hidden">
         Due to Confirm <span className="font-serif text-2xl">{formatUsd(dueNow)}</span>
       </p>
+      <div className="mt-4 empty:hidden"><Captcha /></div>
       <button type="submit" disabled={isSending || isChecking} className="mt-4 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-brand text-sm text-white transition-colors hover:bg-brand-dark disabled:opacity-60">
         {isSending ? "Saving Your Booking…" : "Place My Booking"}
       </button>

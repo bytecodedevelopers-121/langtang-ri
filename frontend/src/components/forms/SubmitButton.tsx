@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Captcha } from "./Captcha";
 import { ArrowIcon } from "@/components/ui/ArrowIcon";
 
 interface SubmitButtonProps {
@@ -10,10 +11,11 @@ interface SubmitButtonProps {
   icon?: ReactNode;
 }
 
-/** The pill-shaped button at the end of a form, with room above it for what went wrong. */
+/** The pill-shaped button at the end of a form, with the captcha and room for what went wrong above it. */
 export function SubmitButton({ children, isSending, sending = "Sending…", icon, error }: SubmitButtonProps & { error: string }) {
   return (
     <>
+      <div className="mb-6 empty:hidden"><Captcha /></div>
       <p role="alert">{error && <strong className="mb-6 block rounded-xl border border-amber bg-[#fdf8f2] p-4 text-ink">{error}</strong>}</p>
       <button
         type="submit"

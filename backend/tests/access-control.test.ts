@@ -4,7 +4,7 @@ import { access, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import bcrypt from 'bcrypt';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Booking } from '@prisma/client';
 import app from '../src/app';
 import prisma from '../src/config/prisma';
@@ -672,7 +672,7 @@ describe('bookings', () => {
       { total: 1 }, { addOnIds: ['nope'] }, { startDate: day(0) }, { ...joinGroup, startDate: day(20), total: 2450 }, { ...joinGroup, startDate: day(30), total: 2450 },
       { depositPercent: 15 }, { travelers: 11 },
     ]) expect((await book(refused)).status, JSON.stringify(refused)).toBe(409);
-    for (const bad of [{ travelers: 0 }, { travelers: 51 }, { depositPercent: 'x' }, { email: 'x' }, { phone: 'call me' }, { fullName: ' ' }, { startDate: '2027-02-30' }, { acceptsTerms: false }, { isGroupDate: undefined }]) {
+    for (const bad of [{ travelers: 0 }, { travelers: 51 }, { depositPercent: 'x' }, { email: 'x' }, { phone: 'call me' }, { phone: '+977 -----' }, { phone: '984 1234567' }, { whatsapp: 'ask me' }, { fullName: ' ' }, { startDate: '2027-02-30' }, { acceptsTerms: false }, { isGroupDate: undefined }]) {
       expect((await book(bad, '10.0.3.4')).status, JSON.stringify(bad)).toBe(400);
     }
     expect((await book({ packageSlug: 'nope' }, '10.0.3.4')).status).toBe(404);
@@ -874,12 +874,61 @@ describe('trek albums', () => {
 
 describe('contact messages', () => {
   it('accepts a message from anyone, and keeps its lines in the alert email', async () => {
-    const body = { name: 'Asker', email: 'asker@example.com', type: 'Custom trip', url: '/custom-trip', phone: '+977 98', message: 'Trip type: Trekking\n\n<b>Hi</b>', numberOfTraveller: 3 };
+    const body = { name: 'Asker', email: 'asker@example.com', type: 'Custom trip', url: '/custom-trip', phone: '+977 984 1234567', message: 'Trip type: Trekking\n\n<b>Hi</b>', numberOfTraveller: 3 };
     expect((await call('POST', '/contacts', { body, ip: '10.2.0.3' })).status).toBe(201);
     const message = await prisma.contactMessage.findFirstOrThrow({ where: { type: 'Custom trip' } });
     const { html } = enquiryAdminAlertEmail(message);
     expect(html).toContain('pre-line');
     expect(html).toContain('&lt;b&gt;');
+  });
+});
+
+describe('captcha', () => {
+  afterEach(() => {
+    process.env.TURNSTILE_SECRET_KEY = '';
+    vi.restoreAllMocks();
+  });
+
+  it('guards every public form once its key is set', async () => {
+    process.env.TURNSTILE_SECRET_KEY = 'secret';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const real = globalThis.fetch;
+    const asked: string[] = [];
+    let isDown = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (!String(url).startsWith('https://challenges.cloudflare.com/')) return real(url, init);
+      asked.push(String(init?.body));
+      if (isDown) throw new Error('offline');
+      return Response.json({ success: (init?.body as URLSearchParams).get('response') === 'good' });
+    });
+
+    const message = { name: 'Test', email: 'test@example.com', type: 'Contact form', url: '/contact', message: 'Hello' };
+    for (const path of ['/contacts', '/trek-albums', '/bookings']) {
+      for (const captchaToken of [undefined, '', 'bad', 'x'.repeat(2049), { a: 1 }]) {
+        expect((await call('POST', path, { body: { ...message, captchaToken }, ip: `10.4.0.${path.length}` })).status, `${path} ${String(captchaToken).slice(0, 5)}`).toBe(403);
+      }
+      // Past the captcha, the form itself is checked.
+      expect((await call('POST', path, { body: { captchaToken: 'good' }, ip: `10.4.0.${path.length}` })).status, path).toBe(400);
+    }
+    // Only plausible tokens are sent on.
+    expect(asked).toHaveLength(6);
+    expect(asked[0]).toContain('secret=secret&response=bad&remoteip=');
+    expect((await call('POST', '/contacts', { body: { ...message, captchaToken: 'good' }, ip: '10.4.0.1' })).status).toBe(201);
+
+    isDown = true;
+    const refused = await call('POST', '/contacts', { body: { ...message, captchaToken: 'good' }, ip: '10.4.0.1' });
+    expect([refused.status, refused.body.message]).toEqual([403, 'We couldn’t run the security check just now. Please try again in a moment.']);
+  });
+});
+
+describe('contact form checks', () => {
+  it('refuses blank texts, half addresses and phone numbers without digits', async () => {
+    const message = { name: ' Test ', email: 'test@example.com', phone: '+977 984 1234567', type: 'Contact form', url: '/contact', message: 'Hello', numberOfTraveller: 2 };
+    const send = (changes: object, last: number) => call('POST', '/contacts', { body: { ...message, ...changes }, ip: `10.4.1.${last}` });
+    const saved = await send({}, 1);
+    expect([saved.status, saved.body.data.name]).toEqual([201, 'Test']);
+    const bad = [{ name: '  ' }, { message: '\n' }, { email: 'a@b' }, { phone: '+977 -----' }, { phone: 'call me' }, { phone: `+${'1'.repeat(19)}` }, { url: 'javascript:alert(1)' }, { numberOfTraveller: 0 }];
+    for (const [index, changes] of bad.entries()) expect((await send(changes, 2 + (index % 2))).status, JSON.stringify(changes)).toBe(400);
   });
 });
 

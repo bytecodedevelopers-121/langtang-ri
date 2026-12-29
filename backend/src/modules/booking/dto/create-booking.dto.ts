@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phoneNumber } from '../../../common/dto/zod-helpers';
 import { GROUP_LIMIT } from '../../booking-options/dto';
 
 const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((text) => text || null);
@@ -20,9 +21,8 @@ export const CreateBookingDto = z.object({
   fullName: z.string().trim().min(1).max(150),
   email: z.string().trim().pipe(z.email().max(255)),
   country: z.string().regex(/^[A-Z]{2}$/),
-  /** With its country code. */
-  phone: z.string().trim().regex(/^\+[0-9 ()-]{6,30}$/),
-  whatsapp: optionalText(25),
+  phone: phoneNumber.startsWith('+'),
+  whatsapp: z.union([z.literal(''), phoneNumber]).nullish().transform((phone) => phone || null),
   notes: optionalText(2000),
   acceptsTerms: z.literal(true),
 });

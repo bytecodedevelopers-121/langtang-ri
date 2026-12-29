@@ -12,12 +12,13 @@ export interface NewMessage {
   /** At most 3000 characters. */
   message: string;
   numberOfTraveller?: number;
+  captchaToken?: string;
 }
 
 export const sendMessage = (message: NewMessage): Promise<SendResult<unknown>> =>
   sendToApi("/contacts", message, {
     failed: "We couldn’t send your message. Please check your details and your connection, then try again.",
-    explained: [429],
+    explained: [403, 429],
   });
 
 /** "Label: answer" on a line each, leaving out what wasn't answered. */

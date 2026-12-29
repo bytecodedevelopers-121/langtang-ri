@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { stubCaptcha } from "./stub-captcha";
+
+const hasCaptcha = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+
+test.beforeEach(({ page }) => stubCaptcha(page));
 
 const reply = (status: number, message = "") => ({
   status,
@@ -26,6 +31,8 @@ test("a contact message is sent, after a failed try that keeps what was typed", 
   const send = page.getByRole("button", { name: "Submit Message" });
   await send.click();
   expect(sent).toEqual([]);
+  await expect(page.getByLabel("First Name")).toBeFocused();
+  await expect(page.getByText("Please fill this in.")).toHaveCount(5);
 
   await fillPerson(page);
   await page.getByLabel("Subject").fill("April dates");
@@ -33,13 +40,44 @@ test("a contact message is sent, after a failed try that keeps what was typed", 
   await send.click();
   await expect(page.getByText("Too many messages, please try again later.")).toBeVisible();
   await expect(page.getByLabel("Message")).toHaveValue("Is April a good month?");
+  if (hasCaptcha) await expect(page.locator("[name=captchaToken]")).toHaveValue("captcha-2");
   await send.click();
   await expect(page.getByRole("heading", { name: "Your message is sent" })).toBeFocused();
   expect(sent[1]).toEqual({
+    ...(hasCaptcha && { captchaToken: "captcha-2" }),
     name: "Sarah Jenkins", email: "sarah@example.com", phone: "+44 20 7946 0000", type: "Contact form", url: "/contact",
     message: "Subject: April dates\n\nIs April a good month?",
   });
 });
+
+test("mistakes are explained under the fields", async ({ page }) => {
+  await page.goto("/custom-trip");
+  await page.getByLabel("Email Address").fill("sarah@example");
+  await page.getByLabel("Phone Number").fill("-----");
+  await page.getByLabel("Number of Adults").fill("0");
+  await page.getByLabel("Approx. Date of Travel").fill("2020-01-01");
+  await page.getByRole("button", { name: "Submit Tailored Trip" }).click();
+  await expect(page.getByLabel("Trip Type")).toBeFocused();
+  await expect(page.getByLabel("Trip Type")).toHaveAccessibleDescription("Please choose one.");
+  await expect(page.getByLabel("Approx. Date of Travel")).toHaveAccessibleDescription("Please choose a later date.");
+  await expect(page.getByLabel("Number of Adults")).toHaveAccessibleDescription("Please enter 1 or more.");
+  await expect(page.getByLabel("Email Address")).toHaveAccessibleDescription(/full email address/);
+  await expect(page.getByLabel("Phone Number")).toHaveAccessibleDescription("Please enter a full phone number.");
+  await page.getByLabel("Email Address").fill("sarah@example.com");
+  await expect(page.getByLabel("Email Address")).not.toHaveAttribute("aria-invalid");
+});
+
+for (const [path, button] of [["/contact", "Submit Message"], ["/custom-trip", "Submit Tailored Trip"], ["/upload-images", "Submit Trek Album"], ["/book/everest-panorama", "Place My Booking"]] as const) {
+  test(`${path} can't be sent before its captcha is done`, async ({ page }) => {
+    test.skip(!hasCaptcha, "Build and test with NEXT_PUBLIC_TURNSTILE_SITE_KEY to check the captcha");
+    await page.unrouteAll();
+    await stubCaptcha(page, { answers: false });
+    await page.goto(path);
+    await expect(page.getByText("Security check", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: button }).click();
+    await expect(page.getByText("Please wait until the security check is done, then try again.")).toBeVisible();
+  });
+}
 
 test("a custom trip reaches staff as a readable message", async ({ page }) => {
   let sent: { message: string } | undefined;
@@ -108,6 +146,7 @@ test("an album is previewed, and its photos are made smaller before they are sen
   await page.getByRole("button", { name: "Submit Trek Album" }).click();
   await expect(page.getByRole("heading", { name: "Your album is with us" })).toBeFocused();
   expect(body.match(/name="photos"/g)).toHaveLength(10);
+  if (hasCaptcha) expect(body).toMatch(/name="captchaToken"\r\n\r\ncaptcha-\d/);
   expect(body).toContain('["Golden hour"');
   expect(body).toMatch(/name="trekMonth"\r\n\r\n\d{4}-10\r\n/);
 });

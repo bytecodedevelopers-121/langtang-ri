@@ -1,7 +1,10 @@
 "use client";
 
 import { CircleCheck, Lightbulb, Upload } from "lucide-react";
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { captchaToken } from "@/components/forms/Captcha";
+import { CheckedForm } from "@/components/forms/CheckedForm";
+import { FieldProblem } from "@/components/forms/FieldProblem";
 import { Field, SelectInput, TextArea, TextInput, tintedFields } from "@/components/forms/fields";
 import { FormSaved } from "@/components/forms/FormSaved";
 import { SubmitButton } from "@/components/forms/SubmitButton";
@@ -42,15 +45,23 @@ export function AlbumForm({ thisYear }: { thisYear: number }) {
   const { month, year, ...text } = values;
   const album = { ...text, trekMonth: month && year ? `${year}-${month}` : "" };
 
-  const submit = async (event: SubmitEvent) => {
-    event.preventDefault();
-    if (state === "sending") return;
-    if (isReading) return setError("Your photos are still being added. Please try again in a moment.");
-    if (photos.length === 0) return setError("Please add at least one photo.");
-    if (album.trekMonth && Date.parse(`${album.trekMonth}-01`) > Date.now()) return setError("The trek month is in the future. Please check it.");
+  /** Said here because the browser can't check it. */
+  const mistake = () => {
+    if (isReading) return "Your photos are still being added. Please try again in a moment.";
+    if (photos.length === 0) return "Please add at least one photo.";
+    return album.trekMonth && Date.parse(`${album.trekMonth}-01`) > Date.now() ? "The trek month is in the future. Please check it." : "";
+  };
+
+  const submit = async (form: FormData) => {
+    if (state === "sending") return false;
+    const problem = mistake();
+    if (problem) {
+      setError(problem);
+      return false;
+    }
     setState("sending");
     setError("");
-    const result = await sendAlbum({ ...album, photos });
+    const result = await sendAlbum({ ...album, photos, captchaToken: captchaToken(form) });
     if ("error" in result) setError(result.error);
     setState("error" in result ? "filling" : "sent");
   };
@@ -65,7 +76,7 @@ export function AlbumForm({ thisYear }: { thisYear: number }) {
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,555fr)_minmax(0,393fr)]">
-      <form onSubmit={submit} className={`${tintedFields} space-y-8`}>
+      <CheckedForm onSubmit={submit} className={`${tintedFields} space-y-8`}>
         <UploadCard number={1} title="Trekker & Trek Information" description="Tell us who you are and which trail you completed.">
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
             <Field label="Your Name" htmlFor="name" required>
@@ -88,6 +99,7 @@ export function AlbumForm({ thisYear }: { thisYear: number }) {
                   {Array.from({ length: 20 }, (_, index) => <option key={index}>{thisYear - index}</option>)}
                 </SelectInput>
               </div>
+              <FieldProblem name="year" />
             </Field>
             <Field label="Short Trek Description" htmlFor="story" required className="sm:col-span-2">
               <TextArea id="story" {...field("story")} required rows={4} maxLength={600} />
@@ -101,7 +113,7 @@ export function AlbumForm({ thisYear }: { thisYear: number }) {
           </p>
           <SubmitButton isSending={state === "sending"} sending="Sending your photos…" error={error} icon={<Upload aria-hidden="true" strokeWidth={1.5} className="size-5" />}>Submit Trek Album</SubmitButton>
         </UploadCard>
-      </form>
+      </CheckedForm>
       <aside className="space-y-6 lg:sticky lg:top-[94px]">
         <AlbumPreview {...album} photos={photos} />
         <section aria-labelledby="album-tips" className="rounded-3xl border border-[#e7d8d6] bg-blush p-6">

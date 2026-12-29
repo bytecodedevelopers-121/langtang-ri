@@ -1,4 +1,5 @@
 import { Lock, Users } from "lucide-react";
+import { FieldProblem } from "@/components/forms/FieldProblem";
 import { Field, TextInput } from "@/components/forms/fields";
 import { useTomorrow } from "@/features/bookings/lib/use-tomorrow";
 import type { PackageDeparture } from "@/features/packages/types/package-details.types";
@@ -72,6 +73,7 @@ export function TripStep({ rate, departures, isPrivate, onPrivate, departure, on
               </li>
             ))}
           </ul>
+          <FieldProblem name="departure" />
         </fieldset>
       )}
 

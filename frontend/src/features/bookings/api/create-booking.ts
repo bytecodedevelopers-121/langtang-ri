@@ -22,16 +22,17 @@ export interface NewBooking {
   whatsapp: string;
   notes: string;
   acceptsTerms: boolean;
+  captchaToken?: string;
 }
 
-export type BookingResult = { reference: string } | { error: string; isUnanswered?: boolean };
+export type BookingResult = { reference: string } | { error: string; status?: number };
 
 /** Not `crypto.randomUUID`, which browsers offer on https only. */
 export const newSubmissionId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 const FAILED = "We couldn’t save your booking. Please check your details and your connection, then try again.";
-// The API words these for the traveller: the package has gone, the price or places changed, or too many tries.
-const EXPLAINED = [404, 409, 429];
+// The API words these for the traveller: the package has gone, the price or places changed, the captcha didn't pass, or too many tries.
+const EXPLAINED = [403, 404, 409, 429];
 
 export async function createBooking(booking: NewBooking): Promise<BookingResult> {
   const result = await sendToApi<{ reference: string }>("/bookings", booking, { failed: FAILED, explained: EXPLAINED });

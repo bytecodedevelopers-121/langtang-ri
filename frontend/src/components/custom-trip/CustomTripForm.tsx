@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { CheckedForm } from "@/components/forms/CheckedForm";
 import { Field, lightLabels, SelectInput, TextArea, TextInput, tintedFields } from "@/components/forms/fields";
 import { FormSaved } from "@/components/forms/FormSaved";
 import { PersonFields } from "@/components/forms/PersonFields";
@@ -58,7 +59,7 @@ export function CustomTripForm({ tripTypes, countries }: { tripTypes: string[]; 
   }
 
   return (
-    <form onSubmit={submit} className={`${tintedFields} ${lightLabels}`}>
+    <CheckedForm onSubmit={submit} className={`${tintedFields} ${lightLabels}`}>
       <h2 className={sectionTitle}>Trip Detail</h2>
       <div className={grid}>
         <Field label="Trip Type" htmlFor="trip-type" required>
@@ -109,6 +110,6 @@ export function CustomTripForm({ tripTypes, countries }: { tripTypes: string[]; 
         </Field>
       </div>
       <div className="mt-10"><SubmitButton isSending={isSending} error={error}>Submit Tailored Trip</SubmitButton></div>
-    </form>
+    </CheckedForm>
   );
 }

@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { stubCaptcha } from "./stub-captcha";
+
+test.beforeEach(({ page }) => stubCaptcha(page));
 
 for (const path of ["/packages/everest-panorama", "/book/everest-panorama"]) {
   for (const width of [360, 768, 1024, 1440]) {
@@ -163,6 +166,8 @@ test("needs the required details, explains a refusal, then saves the booking", a
   await submit.click();
   await expect(page.getByLabel("Full Name")).toBeFocused();
   expect(sent).toHaveLength(0);
+  await expect(page.getByLabel("Full Name")).toHaveAccessibleDescription("Please fill this in.");
+  await expect(page.getByText("Please tick this box to continue.")).toBeVisible();
 
   await page.getByLabel("Full Name").fill("Test Person");
   await page.getByLabel("Email Address").fill("test@example.com");
@@ -210,9 +215,12 @@ test("a booking whose answer got lost is sent again as the same one", async ({ p
   }
   const ids = sent.map(({ submissionId }) => submissionId);
   expect(ids[0]).toMatch(/^[0-9a-f]{32}$/);
-  expect(ids.slice(1, 3)).toEqual([ids[0], ids[0]]);
-  // Refused for certain, so the next one is a new booking.
-  expect(ids[3]).not.toBe(ids[0]);
+  expect(new Set(ids).size).toBe(1);
+  // With other details it is another booking.
+  await page.getByLabel("Full Name").fill("Someone Else");
+  await submit.click();
+  await expect.poll(() => sent.length).toBe(5);
+  expect(sent[4]!.submissionId).not.toBe(ids[0]);
 });
 
 test("a group departure takes no more travelers than it has seats, and a private trip takes none of them", async ({ page }) => {
