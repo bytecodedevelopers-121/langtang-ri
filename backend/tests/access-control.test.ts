@@ -53,6 +53,7 @@ beforeAll(async () => {
   await prisma.booking.deleteMany();
   await prisma.bookingOptions.deleteMany();
   await prisma.package.deleteMany();
+  await prisma.redirectManager.deleteMany();
   await prisma.activity.deleteMany();
   await prisma.destination.deleteMany();
 
@@ -422,6 +423,9 @@ describe('content', () => {
         seasons: ['JUN_AUG', 'APR_MAY'],
         isFeatured: false,
         mapLocation: null,
+        metaTitle: null,
+        metaDescription: null,
+        imageAlt: null,
         destination: { slug: 'mustang', name: 'Mustang' },
         activity: { slug: 'trekking', name: 'Trekking' },
       },
@@ -476,6 +480,52 @@ describe('content', () => {
     await expect(prisma.package.update({ where: { id: created.id }, data: { mapRegion: 'everest' } })).rejects.toThrow();
 
     for (const path of [`/packages/${created.id}`, `/destinations/${place.id}`, `/activities/${activity.id}`]) await call('DELETE', path, { as: 'manager' });
+  });
+
+  it('changes the address of a package, and leads old links to the new one', async () => {
+    const make = async (path: string, body: object) => (await call('POST', path, { as: 'manager', body })).body.data;
+    const place = await make('/destinations', { name: 'Moving' });
+    const activity = await make('/activities', { name: 'Moving' });
+    const trek = { price: 690, durationDays: 7, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] };
+    const { id } = await make('/packages', { ...trek, name: 'First Address' });
+    const other = await make('/packages', { ...trek, name: 'Other Trek' });
+    const change = (body: object, as = 'manager') => call('PATCH', `/packages/${id}`, { as, body });
+    const leadsTo = async (path: string) => (await call('GET', `/redirects/resolve?path=${path}`)).body.data?.destination ?? null;
+
+    for (const slug of ['', 'Has Spaces', 'double--hyphen', '-start', '../up', 'a'.repeat(151)]) expect((await change({ slug })).status, slug).toBe(400);
+    expect((await change({ metaTitle: 'a'.repeat(121) })).status).toBe(400);
+    expect((await change({ slug: 'second' }, 'basic')).status).toBe(403);
+    expect((await change({ slug: other.slug })).status).toBe(409);
+    expect(await prisma.redirectManager.count()).toBe(0);
+
+    // Search engine texts alone leave the address be, and emptied ones are gone.
+    expect((await change({ slug: 'first-address', metaTitle: ' Best Trek ', metaDescription: 'Seven days.', imageAlt: 'A ridge' })).body.data).toMatchObject({ metaTitle: 'Best Trek', imageAlt: 'A ridge' });
+    expect(await prisma.redirectManager.count()).toBe(0);
+    await change({ metaDescription: '  ' });
+    expect((await call('GET', '/packages/slug/first-address')).body.data).toMatchObject({ metaTitle: 'Best Trek', metaDescription: null, imageAlt: 'A ridge' });
+    const copy = (await call('POST', `/packages/${id}/duplicate`, { as: 'manager', body: { name: 'Copied Trek' } })).body.data;
+    expect(copy).toMatchObject({ metaTitle: null, imageAlt: 'A ridge' });
+
+    await call('POST', '/redirects', { as: 'super', body: { source: '/old-site/trek.html', destination: '/packages/first-address' } });
+    expect((await change({ slug: 'second' })).status).toBe(200);
+    expect((await call('GET', '/packages/slug/first-address')).status).toBe(404);
+    expect(await leadsTo('/packages/first-address')).toBe('/packages/second');
+    expect((await change({ slug: 'third' })).status).toBe(200);
+    // Straight to the newest, never by way of the one between.
+    for (const path of ['/packages/first-address', '/packages/second', '/old-site/trek.html']) expect(await leadsTo(path), path).toBe('/packages/third');
+    // Back to the first: nothing leads away from it any more.
+    expect((await change({ slug: 'first-address' })).status).toBe(200);
+    expect(await leadsTo('/packages/first-address')).toBeNull();
+    for (const path of ['/packages/second', '/packages/third']) expect(await leadsTo(path), path).toBe('/packages/first-address');
+
+    for (const path of [`/packages/${id}`, `/packages/${other.id}`, `/packages/${copy.id}`, `/destinations/${place.id}`, `/activities/${activity.id}`]) await call('DELETE', path, { as: 'manager' });
+  });
+
+  it('leads old links to a blog post that moved', async () => {
+    const blog = (await call('POST', '/blogs', { as: 'super', body: { title: 'When to go', content: '<p>Spring.</p>', blogDate: '2027-01-01', authorIds: [], categoryIds: [] } })).body.data;
+    expect((await call('PATCH', `/blogs/${blog.id}`, { as: 'super', body: { slug: 'best-season' } })).status).toBe(200);
+    expect((await call('GET', '/redirects/resolve?path=/blog/when-to-go')).body.data).toEqual({ destination: '/blog/best-season', isPermanent: true });
+    await call('DELETE', `/blogs/${blog.id}`, { as: 'super' });
   });
 
   it('gives a package its own details, route and upcoming departures', async () => {

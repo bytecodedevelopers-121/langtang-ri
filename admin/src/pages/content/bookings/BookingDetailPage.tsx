@@ -40,6 +40,7 @@ export default function BookingDetailPage() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <Badge {...BOOKING_STATUSES[booking.status]} />
+            <Badge label={tripKind(booking)} variant={booking.isGroupDate ? "purple" : "blue"} />
             <span className="mr-auto text-sm text-gray-500">Received {formatDateTime(booking.createdAt)}</span>
             {canEdit && <BookingStatusActions booking={booking} isSaving={update.isPending} onChange={(status) => save(update.mutateAsync)({ status })} />}
           </div>
@@ -54,7 +55,7 @@ export default function BookingDetailPage() {
                       "Package",
                       booking.package && canOpenPackage ? <Link className={linkClass} to={PATHS.PACKAGE_DETAIL(booking.package.id)}>{booking.packageName}</Link> : booking.packageName,
                     ],
-                    ["Kind of trip", booking.placesHeld > 0 ? `${tripKind(booking)} (${booking.placesHeld} ${booking.placesHeld === 1 ? "place" : "places"} held)` : tripKind(booking)],
+                    ["Places held", booking.isGroupDate ? booking.placesHeld : null],
                     ["Start date", formatDay(booking.startDate)],
                     ["Length", `${booking.durationDays} ${booking.durationDays === 1 ? "day" : "days"}`],
                     ["Travellers", booking.travelers],

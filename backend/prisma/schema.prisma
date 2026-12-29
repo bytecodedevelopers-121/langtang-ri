@@ -637,6 +637,12 @@ model Package {
   mapLatitude  Float?
   mapLongitude Float?
 
+  /// For search engines. Empty: the website uses the name and the start of the overview.
+  metaTitle       String?
+  metaDescription String?
+  /// What the photo shows, for search engines and people who can't see it.
+  imageAlt        String?
+
   departures   PackageDeparture[]
   bookings     Booking[]
   testimonials Testimonial[]

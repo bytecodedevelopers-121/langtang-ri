@@ -14,6 +14,9 @@ interface ApiPackage {
   seasons: (keyof typeof seasonNames)[];
   isFeatured: boolean;
   mapLocation: MapLocation | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  imageAlt: string | null;
   destination: { slug: string; name: string };
   activity: { slug: string; name: string };
 }
@@ -29,10 +32,11 @@ export async function getPackages(): Promise<TravelPackage[]> {
     const rest = await Promise.all(Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) => getPage(index + 2)));
     const items = [first, ...rest].flatMap((page) => page.items);
     if (items.length === 0) return sampleContent(samplePackages);
-    return items.map(({ slug, name, imageUrl, price, durationDays, seasons, isFeatured, mapLocation, destination, activity }) => ({
+    return items.map(({ slug, name, imageUrl, price, durationDays, seasons, isFeatured, mapLocation, destination, activity, metaTitle, metaDescription, imageAlt }) => ({
       slug,
       name,
       image: imageUrl,
+      imageAlt: imageAlt ?? "",
       days: durationDays,
       price,
       destination,
@@ -40,6 +44,8 @@ export async function getPackages(): Promise<TravelPackage[]> {
       seasons: seasons.map((season) => seasonNames[season]),
       isFeatured,
       mapLocation,
+      metaTitle: metaTitle ?? "",
+      metaDescription: metaDescription ?? "",
     }));
   } catch (error) {
     console.error(`[api] ${error instanceof Error ? error.message : String(error)}`);

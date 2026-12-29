@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useState } from "react";
-import { CalendarDays, FileText, Info, ListChecks, Map as MapIcon, PlaneTakeoff, Route, Settings2, Users } from "lucide-react";
+import { CalendarCheck, CalendarDays, FileText, Info, ListChecks, Map as MapIcon, PlaneTakeoff, Route, Search, Settings2, Users } from "lucide-react";
 import { useSearchParams, useParams } from "react-router-dom";
+import { BookingList } from "@/components/booking/BookingList";
 import { PageCard } from "@/components/layout/PageCard";
 import { TabPanel } from "@/components/layout/TabPanel";
 import { Tabs } from "@/components/layout/Tabs";
@@ -14,13 +15,16 @@ import { PackageInformationForm } from "@/components/package/PackageInformationF
 import { PackageItineraryForm } from "@/components/package/PackageItineraryForm";
 import { PackageOverviewForm } from "@/components/package/PackageOverviewForm";
 import { PackageRouteForm } from "@/components/package/PackageRouteForm";
+import { PackageSeoForm } from "@/components/package/PackageSeoForm";
 import { PackageTripMapsForm } from "@/components/package/PackageTripMapsForm";
 import { PublishPackage } from "@/components/package/PublishPackage";
 import { RecordScreen } from "@/components/resource/RecordScreen";
 import { Badge } from "@/components/ui/Badge";
 import { PATHS } from "@/constants/PATHS";
 import { WEBSITE } from "@/constants/WEBSITE";
-import { packageHooks, useUpdatePackageDepartures, useUpdatePackageDetails, useUpdatePackageGroupPrices, useUpdatePackageRoute, useUpdatePackageTripMaps } from "@/hooks/queries/usePackages";
+import { packageHooks, useUpdatePackageDepartures, useUpdatePackageDetails, useUpdatePackageGroupPrices, useUpdatePackageRoute, useUpdatePackageSeo, useUpdatePackageTripMaps } from "@/hooks/queries/usePackages";
+import { useNewBookingCount } from "@/hooks/queries/useBookings";
+import { usePermission } from "@/hooks/usePermission";
 import { useSave } from "@/hooks/useSave";
 import { timeAgo } from "@/lib/formatDate";
 
@@ -33,13 +37,18 @@ const TABS = [
   { value: "maps", label: "Trip maps", icon: MapIcon },
   { value: "prices", label: "Group price", icon: Users },
   { value: "departures", label: "Departures", icon: PlaneTakeoff },
+  { value: "bookings", label: "Bookings", icon: CalendarCheck },
   { value: "info", label: "Useful info", icon: Info },
+  { value: "seo", label: "SEO", icon: Search },
 ];
 
 export default function PackageDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = TABS.find(({ value }) => value === searchParams.get("tab"))?.value ?? "basics";
+  const canSeeBookings = usePermission("read:booking");
+  const tabs = TABS.filter(({ value }) => value !== "bookings" || canSeeBookings);
+  const newBookings = useNewBookingCount({ packageId: id }, canSeeBookings);
+  const tab = tabs.find(({ value }) => value === searchParams.get("tab"))?.value ?? "basics";
   const openTab = (value: string) => setSearchParams({ tab: value }, { replace: true });
   const { save, error, clearError } = useSave();
   const [unsaved, setUnsaved] = useState<string[]>([]);
@@ -54,6 +63,7 @@ export default function PackageDetailPage() {
   const updateRoute = useUpdatePackageRoute(id);
   const updateTripMaps = useUpdatePackageTripMaps(id);
   const updateGroupPrices = useUpdatePackageGroupPrices(id);
+  const updateSeo = useUpdatePackageSeo(id);
   const updateDepartures = useUpdatePackageDepartures(id);
 
   return (
@@ -81,7 +91,7 @@ export default function PackageDetailPage() {
         // Keyed, so that nothing typed for one package ends up in the next.
         <Fragment key={item.id}>
           <PackageChecklist item={item} onOpen={openTab} />
-          <Tabs tabs={TABS.map((item) => ({ ...item, hasUnsavedChanges: unsaved.includes(item.value) }))} value={tab} onChange={openTab} />
+          <Tabs tabs={tabs.map((item) => ({ ...item, hasUnsavedChanges: unsaved.includes(item.value), ...(item.value === "bookings" && { newCount: newBookings }) }))} value={tab} onChange={openTab} />
           <PageCard>
             <TabPanel name="basics" isOpen={tab === "basics"} onUnsavedChange={markUnsaved}>
               <PackageForm defaultValues={item} onSubmit={save(updatePackage.mutateAsync)} submitLabel="Save Changes" />
@@ -107,8 +117,13 @@ export default function PackageDetailPage() {
             <TabPanel name="departures" isOpen={tab === "departures"} onUnsavedChange={markUnsaved}>
               <PackageDeparturesForm packageId={item.id} durationDays={item.durationDays} groupPrices={item.groupPrices} defaultValues={item.departures} intro={item.details?.departuresIntro ?? ""} packagePrice={item.price} onSubmit={save(updateDepartures.mutateAsync)} />
             </TabPanel>
+            {/* No form, so nothing to keep while it is closed. */}
+            {tab === "bookings" && <BookingList trip={item} />}
             <TabPanel name="info" isOpen={tab === "info"} onUnsavedChange={markUnsaved}>
               <PackageInformationForm defaultValues={item.details} onSubmit={save(updateInformation.mutateAsync)} />
+            </TabPanel>
+            <TabPanel name="seo" isOpen={tab === "seo"} onUnsavedChange={markUnsaved}>
+              <PackageSeoForm item={item} onSubmit={save(updateSeo.mutateAsync)} />
             </TabPanel>
           </PageCard>
         </Fragment>

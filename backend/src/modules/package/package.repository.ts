@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { ApiError } from '../../common/exceptions/api-error';
+import { redirectMovedPage } from '../redirect-manager/moved-page';
 
 // `id` last so packages sharing a sort order never swap between pages.
 const ORDER: Prisma.PackageOrderByWithRelationInput[] = [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }];
@@ -8,7 +9,7 @@ const BY_DATE = { orderBy: { startDate: 'asc' } } satisfies Prisma.Package$depar
 
 const PUBLIC_FIELDS = {
   id: true, slug: true, name: true, imageUrl: true, price: true, durationDays: true, seasons: true, isFeatured: true,
-  mapRegion: true, mapLatitude: true, mapLongitude: true,
+  mapRegion: true, mapLatitude: true, mapLongitude: true, metaTitle: true, metaDescription: true, imageAlt: true,
 } satisfies Prisma.PackageSelect;
 
 const LINKED = {
@@ -25,6 +26,15 @@ export class PackageRepository {
 
   update(id: string, data: Prisma.PackageUncheckedUpdateInput) {
     return this.prisma.package.update({ where: { id }, data, include: LINKED });
+  }
+
+  /** Like `update`, for a change of address: links to the old one keep working. */
+  move(id: string, data: Prisma.PackageUncheckedUpdateInput, from: string, to: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const moved = await tx.package.update({ where: { id }, data, include: LINKED });
+      await redirectMovedPage(tx, `/packages/${from}`, `/packages/${to}`);
+      return moved;
+    });
   }
 
   findById(id: string) {

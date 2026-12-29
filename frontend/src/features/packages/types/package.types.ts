@@ -18,6 +18,8 @@ export interface TravelPackage {
   slug: string;
   name: string;
   image: string | null;
+  /** What the photo shows. Empty when nobody has described it. */
+  imageAlt: string;
   days: number;
   /** US dollars, per person. */
   price: number;
@@ -27,6 +29,9 @@ export interface TravelPackage {
   isFeatured: boolean;
   /** Null when it isn't on the map. */
   mapLocation: MapLocation | null;
+  /** For search engines. Empty: the page uses its name and the start of its overview. */
+  metaTitle: string;
+  metaDescription: string;
   /** Only set when there are reviews to show. */
   reviews?: { rating: number; count: number };
 }

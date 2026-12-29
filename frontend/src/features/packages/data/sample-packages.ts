@@ -41,7 +41,7 @@ const mapLocations: Record<string, MapLocation> = {
   "chitwan-safari": { region: "chitwan", latitude: 27.58, longitude: 84.49 },
 };
 
-const packages: Omit<TravelPackage, "mapLocation">[] = [
+const packages: Omit<TravelPackage, "mapLocation" | "imageAlt" | "metaTitle" | "metaDescription">[] = [
   ...treks.map(([slug, name, days, price, seasons], index) => ({
     slug,
     name,
@@ -63,4 +63,4 @@ const packages: Omit<TravelPackage, "mapLocation">[] = [
   { slug: "everest-by-helicopter", name: "Everest by Helicopter", days: 1, price: 1250, seasons: ["Jan-Mar", "Sep-Dec"], image: "/images/home/adventure-helicopter.webp", destination: nepal, activity: helicopter, isFeatured: false, reviews },
 ];
 
-export const samplePackages: TravelPackage[] = packages.map((item) => ({ ...item, mapLocation: mapLocations[item.slug] ?? null }));
+export const samplePackages: TravelPackage[] = packages.map((item) => ({ ...item, mapLocation: mapLocations[item.slug] ?? null, imageAlt: "", metaTitle: "", metaDescription: "" }));

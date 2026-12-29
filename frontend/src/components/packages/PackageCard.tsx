@@ -11,7 +11,7 @@ export function PackageCard({ item }: { item: TravelPackage }) {
     <article className="h-full overflow-hidden rounded-[14px] bg-white shadow-card">
       <div className="relative h-[284px] bg-line">
         {item.image && (
-          <Image src={item.image} alt="" fill sizes="(min-width: 1024px) 424px, (min-width: 640px) 50vw, 100vw" className="object-cover" />
+          <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 1024px) 424px, (min-width: 640px) 50vw, 100vw" className="object-cover" />
         )}
         <p className="absolute top-[18px] left-[19px] flex h-[43px] items-center gap-2 rounded-[20px] bg-[#b45309] px-5 text-white">
           <Clock aria-hidden="true" strokeWidth={1.25} className="size-4" />

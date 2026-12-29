@@ -1,7 +1,6 @@
 import { CalendarDays, UserPen } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import { notFound } from "next/navigation";
 import { ArticleContents } from "@/components/blog/ArticleContents";
 import { BlogCard } from "@/components/blog/BlogCard";
 import { BreadcrumbBar } from "@/components/sections/BreadcrumbBar";
@@ -10,12 +9,14 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { routes } from "@/config/routes";
 import { getBlogArticle, getBlogs, getRelatedBlogs } from "@/features/blogs/api/get-blogs";
 import { formatDate } from "@/lib/format";
+import { redirectOrNotFound } from "@/lib/seo/redirect-or-not-found";
 import { articleJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 
 type ArticlePageProps = PageProps<"/blog/[slug]">;
 
 async function findArticle({ params }: ArticlePageProps) {
-  return (await getBlogArticle((await params).slug)) ?? notFound();
+  const { slug } = await params;
+  return (await getBlogArticle(slug)) ?? redirectOrNotFound(routes.blogPost(slug));
 }
 
 export async function generateStaticParams() {

@@ -1,7 +1,6 @@
 import { CalendarClock, Copy, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/Badge";
-import { PATHS } from "@/constants/PATHS";
 import { usePermission } from "@/hooks/usePermission";
 import { DEPARTURE_STATUS, addDays, type DepartureStatus } from "@/lib/departureStatus";
 import { formatDay } from "@/lib/formatDate";
@@ -19,7 +18,6 @@ export interface DepartureRow extends PackageDeparture {
 
 interface DepartureTableProps {
   rows: DepartureRow[];
-  packageId: string;
   durationDays: number;
   usualPrice: string;
   onEdit: (row: DepartureRow) => void;
@@ -33,7 +31,7 @@ const action = "rounded-md p-1.5 text-gray-500 transition-colors hover:bg-gray-1
 const cell = "max-md:flex max-md:items-center max-md:justify-between max-md:gap-4 md:px-4 md:py-3";
 const cellName = "text-xs text-gray-500 md:hidden";
 
-export function DepartureTable({ rows, packageId, durationDays, usualPrice, onEdit, onCopy, onRemove }: DepartureTableProps) {
+export function DepartureTable({ rows, durationDays, usualPrice, onEdit, onCopy, onRemove }: DepartureTableProps) {
   const canSeeBookings = usePermission("read:booking");
 
   return (
@@ -84,7 +82,7 @@ export function DepartureTable({ rows, packageId, durationDays, usualPrice, onEd
                 <td className="md:px-4 md:py-3">
                   <div className="flex items-center justify-end gap-0.5 max-md:border-t max-md:border-gray-100 max-md:pt-2">
                     {canSeeBookings && booked > 0 && (
-                      <Link to={`${PATHS.BOOKINGS}?${new URLSearchParams({ packageId, startDate, date: "group" })}`} aria-label={`Bookings for ${name}`} title="See bookings" className={action}>
+                      <Link to={`?${new URLSearchParams({ tab: "bookings", startDate })}`} aria-label={`Bookings for ${name}`} title="See bookings" className={action}>
                         <CalendarClock className="h-4 w-4" />
                       </Link>
                     )}

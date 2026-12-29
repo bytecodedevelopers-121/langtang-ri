@@ -373,7 +373,7 @@ describe("package details", () => {
     { name: "A", altitude: 1500, day: 1, x: 0, y: 0, label: "above", stay },
     { name: "B", altitude: 4984, day: 2, x: 50, y: 100, label: "right", stay },
   ];
-  const trek = { slug: "loop", name: "Loop", image: null, days: 7, price: 690, mapLocation: null, destination: { slug: "n", name: "N" }, activity: { slug: "t", name: "T" }, seasons: [], isFeatured: false };
+  const trek = { slug: "loop", name: "Loop", image: null, days: 7, price: 690, mapLocation: null, destination: { slug: "n", name: "N" }, activity: { slug: "t", name: "T" }, seasons: [], isFeatured: false, imageAlt: "", metaTitle: "", metaDescription: "" };
   const load = async () => (await import("@/features/packages/api/get-package-details")).getPackageDetails(trek);
 
   it("come from the admin for a real package, never from the sample", async () => {
@@ -514,5 +514,73 @@ describe("weather", () => {
 
     fetchMock.mockResolvedValueOnce(reply({}, 429));
     expect(await getWeather()).toEqual([]);
+  });
+});
+
+describe("an address without a page", () => {
+  /** Next's functions end the page by throwing; the digest says how. */
+  const open = async (path: string) => {
+    const { redirectOrNotFound } = await import("@/lib/seo/redirect-or-not-found");
+    return redirectOrNotFound(path).catch((error: Error & { digest?: string }) => error.digest ?? error.message);
+  };
+
+  it("leads on to where the admin's Redirects send it", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ destination: "/packages/new", isPermanent: true }));
+    expect(await open("/packages/old & gone")).toMatch(/^NEXT_REDIRECT;replace;\/packages\/new;308/);
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/redirects\/resolve\?path=%2Fpackages%2Fold%20%26%20gone$/);
+    fetchMock.mockResolvedValueOnce(ok({ destination: "https://example.com/", isPermanent: false }));
+    expect(await open("/sale")).toMatch(/^NEXT_REDIRECT;replace;https:\/\/example\.com\/;307/);
+  });
+
+  it("is not found when there is no redirect, but never on the live site just because the API is down", async () => {
+    fetchMock.mockResolvedValueOnce(ok(null));
+    expect(await open("/nope")).toMatch(/404/);
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect(await open("/nope")).toMatch(/404/);
+
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    fetchMock.mockResolvedValueOnce(ok(null));
+    expect(await open("/nope")).toMatch(/404/);
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect(await open("/nope")).toBe("offline");
+  });
+});
+
+describe("what search engines read about a trip", () => {
+  const item = {
+    slug: "loop", name: "Loop", image: "/a.jpg", imageAlt: "", metaTitle: "", metaDescription: "", days: 7, price: 690, mapLocation: null,
+    destination: { slug: "n", name: "Nepal" }, activity: { slug: "t", name: "Trekking" }, seasons: [], isFeatured: false,
+  };
+
+  it("has its price, length, days and dates, and only real ratings", async () => {
+    const { tripJsonLd } = await import("@/lib/seo/structured-data");
+    const review = { id: "1", authorName: "A", quote: "Good", rating: null } as never;
+    const plain = tripJsonLd({ item, description: "Text", itinerary: [], departures: [], from: 690, reviews: [review] });
+    expect(plain.offers).toMatchObject({ "@type": "Offer", price: 690, priceCurrency: "USD" });
+    expect(plain.image).toMatch(/^https?:\/\/.+\/a\.jpg$/);
+    for (const part of ["itinerary", "subTrip", "aggregateRating"]) expect(plain).not.toHaveProperty(part);
+
+    const departure = { startDate: "2027-04-01", endDate: "2027-04-07", price: 750, hasOwnPrice: true, spotsLeft: 0 };
+    const full = tripJsonLd({
+      item, description: "Text", from: 600, departures: [departure],
+      itinerary: [{ title: "Drive", description: "", facts: [] }, { title: "Walk", description: "", facts: [] }],
+      reviews: [{ ...(review as object), rating: 5 }, { ...(review as object), rating: 4 }] as never,
+    });
+    expect(full).toMatchObject({
+      offers: { "@type": "AggregateOffer", lowPrice: 600, highPrice: 750 },
+      itinerary: { numberOfItems: 2, itemListElement: [{ position: 1, name: "Drive" }, { position: 2, name: "Walk" }] },
+      subTrip: [{ departureTime: "2027-04-01", arrivalTime: "2027-04-07", offers: { price: 750, availability: "https://schema.org/SoldOut" } }],
+      aggregateRating: { ratingValue: "4.5", ratingCount: 2 },
+    });
+  });
+
+  it("takes its description from the start of the overview", async () => {
+    const { searchDescription } = await import("@/lib/seo/search-description");
+    expect(searchDescription("<p>Tea &amp; <strong>views</strong>.</p><ul><li>Seven days</li></ul>")).toBe("Tea & views. Seven days");
+    expect(searchDescription("")).toBe("");
+    const cut = searchDescription(`<p>${"mountain ".repeat(40)}</p>`);
+    expect(cut.length).toBeLessThanOrEqual(161);
+    expect(cut).toMatch(/mountain…$/);
   });
 });

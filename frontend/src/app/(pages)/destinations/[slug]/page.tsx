@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { PackageListing } from "@/components/packages/PackageListing";
 import { PageHero } from "@/components/sections/PageHero";
 import { routes } from "@/config/routes";
 import { getAdventures } from "@/features/adventures/api/get-adventures";
 import { getDestinations } from "@/features/destinations/api/get-destinations";
 import { getPackages } from "@/features/packages/api/get-packages";
+import { redirectOrNotFound } from "@/lib/seo/redirect-or-not-found";
 
 interface DestinationPageProps {
   params: Promise<{ slug: string }>;
@@ -13,7 +13,7 @@ interface DestinationPageProps {
 
 async function findDestination({ params }: DestinationPageProps) {
   const { slug } = await params;
-  return (await getDestinations()).find((destination) => destination.slug === slug) ?? notFound();
+  return (await getDestinations()).find((destination) => destination.slug === slug) ?? redirectOrNotFound(routes.destination(slug));
 }
 
 export async function generateStaticParams() {

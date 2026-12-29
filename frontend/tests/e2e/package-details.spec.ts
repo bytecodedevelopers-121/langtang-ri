@@ -207,3 +207,19 @@ test("on a phone, Book Now asks how to travel", async ({ page }) => {
 test("an unknown package is a 404 on both pages", async ({ page }) => {
   for (const path of ["/packages/nope", "/book/nope"]) expect((await page.goto(path))?.status()).toBe(404);
 });
+
+test("tells search engines what the trip is, and describes its photo", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const data = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text) as Record<string, unknown>);
+  const trip = data.find((item) => Array.isArray(item["@type"]) && item["@type"].includes("TouristTrip"));
+  expect(trip).toMatchObject({ name: "Everest Panorama Trek", additionalProperty: [{ value: 11, unitText: "days" }], offers: { priceCurrency: "USD" } });
+  const description = await page.locator('meta[name="description"]').getAttribute("content");
+  expect(description).toBe(trip?.description);
+  expect(description).not.toMatch(/[<>]/);
+  expect(description!.length).toBeLessThanOrEqual(161);
+});
+
+test("an address no page has is a 404, however deep", async ({ page }) => {
+  for (const path of ["/old-site/trek.html", "/a/b/c/d"]) expect((await page.goto(path))?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "This trail isn’t open yet" })).toBeVisible();
+});

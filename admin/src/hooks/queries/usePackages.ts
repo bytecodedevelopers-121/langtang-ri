@@ -3,7 +3,7 @@ import { useSafeMutation } from "@/hooks/useSafeMutation";
 import { queryKeys } from "@/lib/queryKeys";
 import { createResourceHooks } from "@/lib/resource";
 import { packageService } from "@/services/package.service";
-import type { GroupPrice, PackageDeparture, PackageDetails, PackageRoute, TripMap } from "@/types/package";
+import type { GroupPrice, PackageDeparture, PackageDetails, PackageRoute, PackageSeo, TripMap } from "@/types/package";
 
 export const packageHooks = createResourceHooks("packages", "Package", packageService);
 
@@ -23,6 +23,16 @@ export const useUpdatePackageDetails = (id: string, name: string) => {
     successMessage: `${name} saved.`,
     mutationFn: (data: Partial<PackageDetails>) => packageService.updateDetails(id, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.packages.all }),
+  });
+};
+
+export const useUpdatePackageSeo = (id: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    successMessage: "SEO saved.",
+    mutationFn: (data: PackageSeo) => packageService.updateSeo(id, data),
+    // A new address adds a redirect from the old one.
+    onSuccess: () => Promise.all([queryKeys.packages.all, queryKeys.redirects.all].map((queryKey) => qc.invalidateQueries({ queryKey }))),
   });
 };
 

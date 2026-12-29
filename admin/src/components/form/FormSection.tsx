@@ -5,11 +5,12 @@ interface FormSectionProps {
   title: string;
   description?: string;
   icon?: LucideIcon;
-  columns?: 2 | 3 | 4;
+  columns?: 1 | 2 | 3 | 4;
   children: ReactNode;
 }
 
-const COLUMN_CLASS: Record<2 | 3 | 4, string> = {
+const COLUMN_CLASS: Record<1 | 2 | 3 | 4, string> = {
+  1: "",
   2: "sm:grid-cols-2",
   3: "sm:grid-cols-2 lg:grid-cols-3",
   4: "sm:grid-cols-2 lg:grid-cols-4",

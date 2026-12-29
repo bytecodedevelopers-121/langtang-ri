@@ -5,7 +5,7 @@ import { formatDay } from "@/lib/formatDate";
 import type { UpcomingDeparture } from "@/types/booking";
 
 const bookingsOf = ({ packageId, packageName, startDate, spotsLeft }: UpcomingDeparture) =>
-  `${PATHS.BOOKINGS}?${new URLSearchParams({ ...(packageId ? { packageId } : { search: packageName }), startDate, ...(spotsLeft !== null && { date: "group" }) })}`;
+  `${PATHS.BOOKINGS}?${new URLSearchParams({ ...(packageId ? { packageId } : { search: packageName }), startDate, date: spotsLeft === null ? "own" : "group" })}`;
 
 const placesLeft = ({ spotsLeft }: UpcomingDeparture) => {
   if (spotsLeft === null) return "Private trip";

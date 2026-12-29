@@ -1,6 +1,7 @@
 import { AttachmentRole, Prisma, PrismaClient } from '@prisma/client';
 import { findAttachmentImagePaths } from '../../lib/attachment-images';
 import { deleteOwnedRows } from '../../lib/hard-delete';
+import { redirectMovedPage } from '../redirect-manager/moved-page';
 
 const OWNER_TYPE = 'blog';
 
@@ -130,6 +131,8 @@ export class BlogRepository {
       });
 
       if (data.slug) {
+        const before = await tx.urlInfo.findUnique({ where: { ownerType_ownerId: { ownerType: OWNER_TYPE, ownerId: id } } });
+        if (before?.urlSlug && before.urlSlug !== data.slug) await redirectMovedPage(tx, `/blog/${before.urlSlug}`, `/blog/${data.slug}`);
         await tx.urlInfo.upsert({
           where: { ownerType_ownerId: { ownerType: OWNER_TYPE, ownerId: id } },
           create: { ownerType: OWNER_TYPE, ownerId: id, urlSlug: data.slug, urlTitle: data.title ?? updated.title },

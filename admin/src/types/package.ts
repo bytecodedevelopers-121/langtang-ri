@@ -15,9 +15,18 @@ export interface MapLocation {
   longitude: number;
 }
 
-export interface Package {
-  id: string;
+/** For search engines. Null means the website uses the package's own name and overview. */
+export interface PackageSeo {
+  /** The last part of the page's address. */
   slug: string;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  /** What the photo shows. */
+  imageAlt: string | null;
+}
+
+export interface Package extends PackageSeo {
+  id: string;
   name: string;
   imageUrl: string | null;
   /** US dollars, per person. */

@@ -19,6 +19,7 @@ import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { slugify } from '../../lib/slugify';
 import { revalidateFrontendTags } from '../../lib/revalidate-frontend';
+import { REDIRECTS_TAG } from '../redirect-manager/moved-page';
 
 // Matches the tag in frontend/src/features/packages/api.
 const REVALIDATE_TAG = 'packages';
@@ -70,11 +71,14 @@ const toLists = ({ groupPrices, tripMaps }: { groupPrices: Prisma.JsonValue; tri
   tripMaps: tripMaps as TripMap[],
 });
 
-/** The database refuses a destination or activity that doesn't exist; say so in plain words. */
+const addressTaken = () => new ApiError(409, 'Another package already has this address. Choose a different one.');
+
+/** The database refuses a destination or activity that doesn't exist, and an address that is taken; say so in plain words. */
 async function withKnownLinks<T>(save: () => Promise<T>): Promise<T> {
   try {
     return await save();
   } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw addressTaken();
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
       throw new ApiError(400, 'That destination or activity no longer exists. Choose another one.');
     }
@@ -93,16 +97,16 @@ export class PackageService {
     return toResponse(created);
   }
 
-  /** Copies everything but the dates. The copy starts hidden and not featured, so it can be finished first. */
+  /** Copies everything but the dates, and the title and description for search engines, which no two pages should share. The copy starts hidden and not featured, so it can be finished first. */
   async duplicate(id: string, { name }: DuplicatePackageDtoType) {
     const source = await this.repository.findById(id);
     if (!source) throw new ApiError(404, 'Package not found');
-    const { imageUrl, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, details, route } = source;
+    const { imageUrl, imageAlt, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, details, route } = source;
     const { groupPrices, tripMaps } = toLists(source);
     const slug = await this.newSlug(name);
     const created = await withKnownLinks(async () =>
       this.repository.create({
-        name, slug, imageUrl, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, groupPrices, tripMaps,
+        name, slug, imageUrl, imageAlt, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, groupPrices, tripMaps,
         details: details ?? undefined,
         route: route ?? undefined,
         isActive: false,
@@ -113,7 +117,7 @@ export class PackageService {
     return toResponse(created);
   }
 
-  /** The page address. It stays the same if the package is renamed, so links keep working. */
+  /** The page address. It stays the same if the package is renamed, and is changed on its own in `update`. */
   private async newSlug(name: string) {
     const slug = slugify(name);
     if (!slug) throw new ApiError(400, 'The name needs at least one letter (A-Z) or number');
@@ -221,9 +225,11 @@ export class PackageService {
   }
 
   async update(id: string, dto: UpdatePackageDtoType) {
-    await this.findById(id);
-    const updated = await withKnownLinks(() => this.repository.update(id, toColumns(dto)));
-    void revalidateFrontendTags([REVALIDATE_TAG]);
+    const { slug: from } = await this.findById(id);
+    const to = dto.slug ?? from;
+    if (to !== from && (await this.repository.slugExists(to))) throw addressTaken();
+    const updated = await withKnownLinks(() => (to === from ? this.repository.update(id, toColumns(dto)) : this.repository.move(id, toColumns(dto), from, to)));
+    void revalidateFrontendTags(to === from ? [REVALIDATE_TAG] : [REVALIDATE_TAG, REDIRECTS_TAG]);
     return toResponse(updated);
   }
 

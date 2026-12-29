@@ -11,6 +11,12 @@ const FRESH = { staleTime: 0, refetchOnWindowFocus: true };
 export const useBookings = (params?: ListParams) =>
   useQuery({ ...FRESH, queryKey: queryKeys.bookings.list(params), queryFn: () => bookingService.getAll(params), placeholderData: keepPreviousData });
 
+/** How many bookings of this kind still wait for an answer. */
+export const useNewBookingCount = (params: ListParams, enabled = true): number | undefined => {
+  const all = { ...params, status: "NEW", page: 1, perPage: 1 };
+  return useQuery({ ...FRESH, queryKey: queryKeys.bookings.list(all), queryFn: () => bookingService.getAll(all), enabled }).data?.data.meta.total;
+};
+
 export const useUpcomingDepartures = () =>
   useQuery({ ...FRESH, queryKey: queryKeys.bookings.departures, queryFn: bookingService.getUpcomingDepartures });
 

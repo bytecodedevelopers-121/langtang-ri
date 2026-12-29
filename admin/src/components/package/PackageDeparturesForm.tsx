@@ -131,7 +131,7 @@ export function PackageDeparturesForm({ packageId, durationDays, defaultValues, 
         {shown.length > 0 ? (
           <DepartureTable
             rows={shown}
-            packageId={packageId}
+           
             durationDays={durationDays}
             usualPrice={usualPrice}
             onEdit={({ index, startDate, price, spotsLeft }) => setEditing({ index, departure: { startDate, price, spotsLeft } })}

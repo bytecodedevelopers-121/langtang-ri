@@ -30,6 +30,8 @@ export const PAYMENT_METHODS: Record<PaymentMethod, string> = {
 export interface Booking {
   id: string;
   reference: string;
+  /** Null once the package is deleted. */
+  packageId: string | null;
   packageName: string;
   durationDays: number;
   /** YYYY-MM-DD */

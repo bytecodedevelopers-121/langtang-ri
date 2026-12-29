@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { notFound } from "next/navigation";
 import { BookingCard } from "@/components/package-details/BookingCard";
 import { MobileBookingBar } from "@/components/package-details/MobileBookingBar";
 import { PackageActions } from "@/components/package-details/PackageActions";
@@ -16,24 +15,40 @@ import { getBookingOptions } from "@/features/bookings/api/get-booking-options";
 import { lowestRate } from "@/features/bookings/lib/quote";
 import { getPackage, getPackageDetails, getRelatedPackages } from "@/features/packages/api/get-package-details";
 import { getPackages } from "@/features/packages/api/get-packages";
+import type { PackageDetails } from "@/features/packages/types/package-details.types";
+import type { TravelPackage } from "@/features/packages/types/package.types";
 import { getPackageReviews } from "@/features/testimonials/api/get-testimonials";
+import { redirectOrNotFound } from "@/lib/seo/redirect-or-not-found";
+import { searchDescription } from "@/lib/seo/search-description";
+import { serializeJsonLd, tripJsonLd } from "@/lib/seo/structured-data";
 
 type PackagePageProps = PageProps<"/packages/[slug]">;
 
 async function findPackage({ params }: PackagePageProps) {
-  return (await getPackage((await params).slug)) ?? notFound();
+  const { slug } = await params;
+  return (await getPackage(slug)) ?? redirectOrNotFound(routes.package(slug));
 }
 
 export async function generateStaticParams() {
   return (await getPackages()).map(({ slug }) => ({ slug }));
 }
 
+/** Written for search engines in the admin or, until then, the start of the overview. */
+function describe({ name, days, destination, activity, metaDescription }: TravelPackage, details: PackageDetails | null): string {
+  return (
+    metaDescription ||
+    searchDescription(details?.overview ?? "") ||
+    `${name}: ${days} ${days === 1 ? "day" : "days"} of ${activity.name.toLowerCase()} in ${destination.name} with Langtang Ri Trekking & Expedition.`
+  );
+}
+
 export async function generateMetadata(props: PackagePageProps): Promise<Metadata> {
-  const { name, days, destination, activity, image } = await findPackage(props);
+  const item = await findPackage(props);
+  const { name, metaTitle, image, imageAlt } = item;
   return {
-    title: name,
-    description: `${name}: ${days} ${days === 1 ? "day" : "days"} of ${activity.name.toLowerCase()} in ${destination.name} with Langtang Ri Trekking & Expedition.`,
-    ...(image && { openGraph: { images: [image] } }),
+    title: metaTitle || name,
+    description: describe(item, await getPackageDetails(item)),
+    ...(image && { openGraph: { images: [{ url: image, alt: imageAlt || name }] } }),
   };
 }
 
@@ -43,8 +58,12 @@ export default async function PackagePage(props: PackagePageProps) {
   const { departures, groupPrices } = details ?? { departures: [], groupPrices: [] };
   const title = `${item.name} – ${item.days} ${item.days === 1 ? "Day" : "Days"}`;
 
+  const from = lowestRate(item.price, departures, groupPrices, options);
+  const trip = tripJsonLd({ item, description: describe(item, details), itinerary: details?.itinerary ?? [], departures, from, reviews });
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(trip) }} />
       <BreadcrumbBar
         crumbs={[
           { label: "Home", path: routes.home },
@@ -64,7 +83,7 @@ export default async function PackagePage(props: PackagePageProps) {
           ) : (
             item.image && (
               <div className="relative h-[280px] overflow-hidden rounded-[20px] bg-line sm:h-[468px]">
-                <Image src={item.image} alt="" fill preload sizes="(min-width: 1368px) 1320px, 100vw" className="object-cover" />
+                <Image src={item.image} alt={item.imageAlt || item.name} fill preload sizes="(min-width: 1368px) 1320px, 100vw" className="object-cover" />
               </div>
             )
           )}
@@ -87,7 +106,7 @@ export default async function PackagePage(props: PackagePageProps) {
           </Container>
         </section>
       )}
-      <MobileBookingBar slug={item.slug} tripName={item.name} from={lowestRate(item.price, departures, groupPrices, options)} departures={departures} />
+      <MobileBookingBar slug={item.slug} tripName={item.name} from={from} departures={departures} />
     </>
   );
 }

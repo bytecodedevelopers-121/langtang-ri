@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { BookingForm } from "@/components/booking/BookingForm";
 import { TripSpecialist } from "@/components/booking/TripSpecialist";
 import { BreadcrumbBar } from "@/components/sections/BreadcrumbBar";
@@ -11,13 +11,16 @@ import { getPackage, getPackageDetails } from "@/features/packages/api/get-packa
 import { getPackages } from "@/features/packages/api/get-packages";
 import { getSiteSettings } from "@/features/site-settings/api/get-site-settings";
 import { isProduction } from "@/lib/env";
+import { redirectOrNotFound } from "@/lib/seo/redirect-or-not-found";
 
 type BookingPageProps = PageProps<"/book/[slug]">;
 
 /** While staff have booking closed, the live site's Book Now buttons lead to the contact page. */
 async function load({ params }: BookingPageProps) {
-  const [item, options] = await Promise.all([getPackage((await params).slug), getBookingOptions()]);
-  if (!item) notFound();
+  const { slug } = await params;
+  const [item, options] = await Promise.all([getPackage(slug), getBookingOptions()]);
+  // A package that moved: its new page has the new Book Now button.
+  if (!item) return redirectOrNotFound(routes.package(slug));
   if (isProduction && !options.isOpen) redirect(routes.contact);
   return { item, options };
 }

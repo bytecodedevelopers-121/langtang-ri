@@ -7,6 +7,8 @@ export interface TabItem {
   icon?: LucideIcon;
   /** Marks a tab whose form isn't saved yet. */
   hasUnsavedChanges?: boolean;
+  /** How many things in it wait for an answer. */
+  newCount?: number;
 }
 
 interface TabsProps {
@@ -38,6 +40,7 @@ export function Tabs({ tabs, value, onChange }: TabsProps) {
           >
             {tab.icon && <tab.icon aria-hidden="true" className="h-4 w-4" />}
             {tab.label}
+            {Boolean(tab.newCount) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{tab.newCount} new</span>}
             {tab.hasUnsavedChanges && (
               <span title="Not saved yet" className="inline-block h-2 w-2 rounded-full bg-amber-500 align-middle">
                 <span className="sr-only">(not saved yet)</span>

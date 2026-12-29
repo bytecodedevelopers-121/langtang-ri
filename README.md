@@ -65,12 +65,18 @@ so cover signatures, personal photos and ID or tax numbers before uploading, and
 
 Team members and testimonials are managed in the admin under Team and Testimonials. Video testimonials are YouTube links.
 
+A package's SEO tab sets its page address, title, description and photo description. Left empty, the website uses the
+name and the start of the overview. Changing the address of a package or a blog post adds a redirect from the old one.
+**Redirects** in the admin lead any address without a page to another one; a page that exists always shows itself
+(`frontend/src/lib/seo/redirect-or-not-found.ts`). While the API can't be reached, the live site answers such an address
+with an error instead of "not found", so that search engines don't drop a page.
+
 Packages each belong to one destination and one activity, so add those first. Hiding a destination or activity hides its
 packages too, and neither can be deleted while packages use it. Packages ticked "Feature" show on the home page and in
 the footer; until any are ticked, the first twelve show.
 
-New packages start hidden, and a checklist shows what is missing before you switch them on. A package's overview, itinerary, what's included, route map, trip maps, group price, departures and useful information have their own tabs in the admin once it is created. Parts left empty don't
-show on its page. **Duplicate** starts a new package from an existing one, with everything but its departures. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
+New packages start hidden, and a checklist shows what is missing before you switch them on. A package's overview, itinerary, what's included, route map, trip maps, group price, departures, useful information and SEO have their own tabs in the admin once it is created. Parts left empty don't
+show on its page. **Duplicate** starts a new package from an existing one, with everything but its departures and its SEO title and description. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
 the `bookings` table and takes no payment online. 
 
 Its deposits, add-ons, group discounts, promo codes, card fee and largest group are set in the admin under Booking Options, and

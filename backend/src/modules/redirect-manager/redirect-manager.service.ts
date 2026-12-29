@@ -8,13 +8,18 @@ import {
   normalizeRedirectSource,
   redirectSourceCandidates,
 } from './redirect-manager.utils';
+import { REDIRECTS_TAG } from './moved-page';
+import { revalidateFrontendTags } from '../../lib/revalidate-frontend';
 
 export class RedirectManagerService {
   constructor(private repository: RedirectManagerRepository) {}
 
+  /** Every change goes through here, so that the website hears about it. */
   private async runWrite<T>(fn: () => Promise<T>): Promise<T> {
     try {
-      return await fn();
+      const result = await fn();
+      void revalidateFrontendTags([REDIRECTS_TAG]);
+      return result;
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new ApiError(409, 'A redirect for this source path already exists');
@@ -28,7 +33,7 @@ export class RedirectManagerService {
   }
 
   async createBulk(dto: CreateRedirectsBulkDtoType) {
-    await this.repository.createMany(dto.redirects);
+    await this.runWrite(() => this.repository.createMany(dto.redirects));
     const sources = dto.redirects.map((r) => r.source);
     return this.repository.findMany({ source: { in: sources } });
   }
@@ -53,7 +58,7 @@ export class RedirectManagerService {
     return redirect;
   }
 
-  // Public — Next.js Proxy calls this before rendering page routes.
+  // Public. The website calls this for an address that has no page.
   async resolve(source: string) {
     if (source.length > 255 || !isValidRedirectSource(source)) return null;
 
@@ -82,10 +87,10 @@ export class RedirectManagerService {
 
   async remove(id: string) {
     await this.findById(id);
-    await this.repository.delete(id);
+    await this.runWrite(() => this.repository.delete(id));
   }
 
   async bulkRemove(ids: string[]) {
-    await this.repository.bulkDelete(ids);
+    await this.runWrite(() => this.repository.bulkDelete(ids));
   }
 }
