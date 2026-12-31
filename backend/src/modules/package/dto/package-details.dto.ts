@@ -19,6 +19,8 @@ export const PackageDetailsDto = z.object({
   grade: text(50),
   startsAndEnds: text(100),
   groupSize: text(50),
+  /** More of the quick facts under the title. */
+  facts: z.object({ accommodation: text(100), meals: text(100), transport: text(100), guide: text(100), permits: text(100), language: text(100) }),
   itineraryIntro: richText(3000),
   itinerary: z
     .array(
@@ -28,6 +30,11 @@ export const PackageDetailsDto = z.object({
         accommodation: text(100),
         meals: text(100),
         maxAltitude: altitude.nullable(),
+        /** For the table of days, e.g. "Banthanti to Ghorepani", "7–9 km" and "4–5 hrs". Days saved before there was one don't have these. */
+        route: text(150).optional(),
+        distance: text(100).optional(),
+        duration: text(100).optional(),
+        sleepAltitude: altitude.nullable().optional(),
       }),
     )
     .max(100),
@@ -35,6 +42,24 @@ export const PackageDetailsDto = z.object({
   excluded: richList(50),
   departuresIntro: richText(2000),
   information: z.array(z.object({ title: requiredText(60), text: richText(3000), points: richList(20) })).max(10),
+  /** Longer topics that open one by one. The text comes from the full editor, with headings and tables. */
+  knowBefore: z.array(z.object({ title: requiredText(120), text: requiredRichText(10_000) })).max(30),
+  packing: z.object({
+    intro: richText(2000),
+    categories: z.array(z.object({ title: requiredText(60), items: richList(40).min(1) })).max(12),
+  }),
+  /** Questions and answers, in groups. Each group is a tab on the website. */
+  faqs: z
+    .array(z.object({ title: requiredText(60), items: z.array(z.object({ question: requiredText(200), answer: requiredRichText(2000) })).min(1).max(30) }))
+    .max(12),
+  /** Other packages to combine this one with. Those that are hidden or deleted later are left out by the website. */
+  addOns: z.object({
+    intro: richText(2000),
+    packageIds: z
+      .array(requiredText(50))
+      .max(6)
+      .transform((ids) => [...new Set(ids)]),
+  }),
 });
 
 export type PackageDetailsDtoType = z.infer<typeof PackageDetailsDto>;
@@ -129,10 +154,15 @@ export const EMPTY_PACKAGE_DETAILS: PackageDetailsDtoType = {
   grade: '',
   startsAndEnds: '',
   groupSize: '',
+  facts: { accommodation: '', meals: '', transport: '', guide: '', permits: '', language: '' },
   itineraryIntro: '',
   itinerary: [],
   included: [],
   excluded: [],
   departuresIntro: '',
   information: [],
+  knowBefore: [],
+  packing: { intro: '', categories: [] },
+  faqs: [],
+  addOns: { intro: '', packageIds: [] },
 };

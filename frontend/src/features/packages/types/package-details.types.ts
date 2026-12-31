@@ -1,3 +1,5 @@
+import type { Faq } from "@/features/faqs/types/faq.types";
+
 export interface StayPhoto {
   src: string;
   caption: string;
@@ -43,6 +45,27 @@ export interface ItineraryDay {
   facts: string[];
 }
 
+/** A row of the table of days. */
+export interface GlanceDay {
+  day: number;
+  route: string;
+  distance: string;
+  duration: string;
+  /** Metres. */
+  maxAltitude: number | null;
+  sleepAltitude: number | null;
+}
+
+/** The quick facts that not every trip has. Empty ones are left out. */
+export interface TripFacts {
+  accommodation: string;
+  meals: string;
+  transport: string;
+  guide: string;
+  permits: string;
+  language: string;
+}
+
 export interface PackageDeparture {
   /** YYYY-MM-DD */
   startDate: string;
@@ -74,18 +97,39 @@ export interface InformationTopic {
   points: string[];
 }
 
+/** A longer text that opens on its own. The text is HTML, with headings and tables. */
+export interface KnowBeforeTopic {
+  title: string;
+  text: string;
+}
+
+/** What to bring. The intro and the items are HTML. */
+export interface PackingList {
+  intro: string;
+  categories: { title: string; items: string[] }[];
+}
+
+/** Questions about one subject. The answers are HTML. */
+export interface FaqGroup {
+  title: string;
+  items: Faq[];
+}
+
 /** Everything on a package's own page that isn't on its card. Empty parts are left out of the page. The overview, intros, descriptions and topic texts are HTML. */
 export interface PackageDetails {
   maxAltitude: number | null;
   grade: string;
   startsAndEnds: string;
   groupSize: string;
+  facts: TripFacts;
   headline: string;
   overview: string;
   highlights: string[];
   route: RouteMap | null;
   itineraryIntro: string;
   itinerary: ItineraryDay[];
+  /** Empty until a day has a distance or a time. */
+  glance: GlanceDay[];
   included: string[];
   excluded: string[];
   departuresIntro: string;
@@ -94,4 +138,9 @@ export interface PackageDetails {
   groupPrices: GroupPrice[];
   tripMaps: TripMap[];
   information: InformationTopic[];
+  knowBefore: KnowBeforeTopic[];
+  packing: PackingList;
+  faqs: FaqGroup[];
+  /** Trips to combine this one with. The intro is HTML. */
+  addOns: { intro: string; packageIds: string[] };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { apiGetOr } from "@/lib/api/api-client";
+import { toArticleHtml } from "@/lib/content/article-html";
 import { toRichHtml, toRichItem } from "@/lib/content/rich-text";
 import { buildSamplePackageDetails } from "../data/sample-package-details";
 import { samplePackages } from "../data/sample-packages";
@@ -24,6 +25,10 @@ const withCleanText = (details: PackageDetails): PackageDetails => ({
   departuresIntro: toRichHtml(details.departuresIntro),
   itinerary: details.itinerary.map((day) => ({ ...day, description: toRichHtml(day.description) })),
   information: details.information.map((topic) => ({ ...topic, text: toRichHtml(topic.text), points: topic.points.map(toRichItem) })),
+  knowBefore: details.knowBefore.map(({ title, text }) => ({ title, text: toArticleHtml(text) })),
+  packing: { intro: toRichHtml(details.packing.intro), categories: details.packing.categories.map((category) => ({ ...category, items: category.items.map(toRichItem) })) },
+  addOns: { ...details.addOns, intro: toRichHtml(details.addOns.intro) },
+  faqs: details.faqs.map((group) => ({ ...group, items: group.items.map(({ question, answer }) => ({ question, answer: toRichHtml(answer) })) })),
   route: details.route && {
     ...details.route,
     stops: details.route.stops.map((stop) => ({ ...stop, stay: { ...stop.stay, description: toRichHtml(stop.stay.description), highlights: stop.stay.highlights.map(toRichItem) } })),
@@ -37,12 +42,19 @@ export async function getPackageDetails(item: TravelPackage): Promise<PackageDet
   return details && withCleanText(toPackageDetails(details, item.days));
 }
 
-/** Other packages, the most alike first. */
-export async function getRelatedPackages(item: TravelPackage, limit = 3): Promise<TravelPackage[]> {
+/** The trips chosen in the admin, in that order. Hidden and deleted ones are left out. */
+export async function getAddOnPackages(item: TravelPackage, ids: string[]): Promise<TravelPackage[]> {
+  if (ids.length === 0) return [];
+  const packages = await getPackages();
+  return ids.flatMap((id) => packages.find((other) => other.id === id && other.slug !== item.slug) ?? []);
+}
+
+/** Other packages, the most alike first. `except` are already on the page. */
+export async function getRelatedPackages(item: TravelPackage, except: TravelPackage[] = [], limit = 3): Promise<TravelPackage[]> {
   const likeness = (other: TravelPackage) =>
     Number(other.destination.slug === item.destination.slug) + Number(other.activity.slug === item.activity.slug);
   return (await getPackages())
-    .filter(({ slug }) => slug !== item.slug)
+    .filter(({ slug }) => slug !== item.slug && !except.some((other) => other.slug === slug))
     .sort((a, b) => likeness(b) - likeness(a))
     .slice(0, limit);
 }

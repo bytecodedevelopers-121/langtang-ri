@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { stubCaptcha } from "./stub-captcha";
 
 test.beforeEach(({ page }) => stubCaptcha(page));
@@ -29,36 +29,102 @@ test("choosing a stop on the route map shows its stay", async ({ page }) => {
   await page.getByRole("group", { name: "Route map" }).getByRole("button", { name: /Tengboche/ }).click();
   await expect(page.getByRole("heading", { name: "Monastery View Lodge" })).toBeVisible();
   await page.getByRole("button", { name: "Next photo" }).click();
-  await expect(page.getByText("On the Trail", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Monastery View Lodge/ }).getByText("On the Trail", { exact: true })).toBeVisible();
 });
 
 test("opens and closes the itinerary, and moves between tabs with the arrow keys", async ({ page }) => {
   await page.goto("/packages/everest-panorama");
   const lastDay = page.getByText("Private transfer to the airport for your flight home.");
   await expect(lastDay).toBeHidden();
-  await page.getByRole("button", { name: "Expand All" }).click();
+  const itinerary = page.locator("#itinerary");
+  await itinerary.getByRole("button", { name: "Expand All" }).click();
   await expect(lastDay).toBeVisible();
-  await page.getByRole("button", { name: "Collapse All" }).click();
+  await itinerary.getByRole("button", { name: "Collapse All" }).click();
   await expect(lastDay).toBeHidden();
 
   await page.getByRole("tab", { name: "Best Time" }).press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Food & Lodging" })).toBeFocused();
-  await expect(page.getByRole("tabpanel")).toContainText("tea houses");
+  await expect(page.getByRole("tabpanel", { name: "Food & Lodging" })).toContainText("tea houses");
 });
 
-test("shows the reviews one at a time below the useful information, with a link to the rest", async ({ page }) => {
+test("shows every day in a table and a chart, and trips to add", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const glance = page.locator("#at-a-glance");
+  await expect(glance.getByRole("row")).toHaveCount(12);
+  await expect(glance.getByRole("row").nth(8)).toContainText("Tengboche to Monjo");
+  const chart = glance.getByRole("img", { name: "The highest point is 3,860m, on day 7." });
+  await chart.hover();
+  await expect(chart.getByText("Day 6: 3,790m")).toBeVisible();
+  await expect(chart.getByText("Day 5: 3,800m")).toBeHidden();
+  await expect(page.getByRole("definition").filter({ hasText: "Licensed trekking guide" })).toBeVisible();
+
+  const trips = page.locator("section").filter({ has: page.getByRole("heading", { name: "Extend Your Trip" }) });
+  await expect(trips.getByRole("heading", { level: 3 })).toHaveText(["Chitwan Jungle Safari", "Kathmandu Valley Ride"]);
+});
+
+test("folds the longer topics, and prints them all", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const topics = page.locator("#know-before");
+  const [first, second] = [topics.getByText("Regular hill walks"), topics.getByRole("table")];
+  await expect(first).toBeVisible();
+  await expect(second).toBeHidden();
+  await topics.getByText("Average temperatures").click();
+  await expect(second).toContainText("Day: 5 to 12°C");
+  await expect(first).toBeVisible();
+  await topics.getByRole("button", { name: "Collapse All" }).click();
+  await expect(first).toBeHidden();
+  await topics.getByRole("button", { name: "Expand All" }).click();
+  await expect(second).toBeVisible();
+  await topics.getByRole("button", { name: "Collapse All" }).click();
+  await page.emulateMedia({ media: "print" });
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+});
+
+test("lists what to pack by category", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const packing = page.locator("#packing");
+  await expect(packing.getByRole("heading", { level: 3 })).toHaveText(["Clothing", "Footwear", "Documents & Money"]);
+  await expect(packing.getByRole("listitem")).toHaveCount(7);
+  await page.emulateMedia({ media: "print" });
+  await expect(packing.getByText("Rupees in small notes")).toBeVisible();
+});
+
+test("answers questions in groups, one at a time on screen and all of them on paper", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const faqs = page.locator("#faqs");
+  const [book, change, experience, water] = ["At least a month or two ahead", "Often, depending on availability", "No, but you should be reasonably fit", "Only drink boiled or treated water"].map((text) => faqs.getByText(text)) as [Locator, Locator, Locator, Locator];
+  await expect(book).toBeVisible();
+  await faqs.getByText("Can I change my dates after booking?").click();
+  await expect(change).toBeVisible();
+  await expect(book).toBeHidden();
+  await faqs.getByRole("tab", { name: "Planning & Booking" }).press("ArrowRight");
+  await expect(faqs.getByRole("tab", { name: "On the Trail" })).toBeFocused();
+  await expect(experience).toBeVisible();
+  await expect(change).toBeHidden();
+
+  await page.emulateMedia({ media: "print" });
+  for (const answer of [book, change, experience, water]) await expect(answer).toBeVisible();
+  const data = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(data.map((text) => JSON.parse(text)).find((item) => item["@type"] === "FAQPage").mainEntity).toHaveLength(4);
+});
+
+test("shows the reviews in a carousel above the related packages, with a link to the rest", async ({ page }) => {
   await page.goto("/packages/everest-panorama");
   const reviews = page.locator("section").filter({ has: page.getByRole("heading", { name: "Traveler Reviews" }) });
-  const information = await page.getByRole("heading", { name: "Useful Information" }).boundingBox();
-  expect((await reviews.boundingBox())!.y).toBeGreaterThan(information!.y);
-  await expect(reviews).toContainText("5.0 average from 3 reviews");
-  const slide = (position: string) => reviews.getByRole("group", { name: position });
-  await expect(slide("1 of 3")).toContainText("Angelina Rose");
-  await reviews.getByRole("button", { name: "Next review" }).click();
-  await expect(slide("2 of 3")).toContainText("Andrew Simon");
+  const top = async (name: string) => (await page.getByRole("heading", { name }).boundingBox())!.y;
+  expect(await top("Traveler Reviews")).toBeGreaterThan(await top("Useful Information"));
+  expect(await top("Traveler Reviews")).toBeLessThan(await top("Related Packages"));
+  await expect(reviews).toContainText("Rated 5.0 out of 5 from 5 reviews.");
+  // Only the review in the centre is offered to screen readers.
+  const current = reviews.getByRole("listitem");
+  await expect(current).toHaveCount(1);
+  await expect(current).toContainText("Angelina Rose");
+  await reviews.getByRole("button", { name: "Show the review by Andrew Simon" }).click();
+  await expect(current).toContainText("Andrew Simon");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
-  await expect(slide("3 of 3")).toContainText("Maria Doe");
+  await expect(current).toContainText("Traveller Five");
   await reviews.getByRole("link", { name: "Read all traveler reviews" }).click();
   await expect(page).toHaveURL(/\/testimonials$/);
 });
@@ -68,8 +134,8 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/packages/everest-panorama");
     const links = page.getByRole("navigation", { name: "On this page" });
-    await expect(links.getByRole("link")).toHaveText(["Overview", "Itinerary", "Trip Map", "Cost Details", "Dates & Price", "Useful Info"]);
-    for (const [label, id] of [["Useful Info", "useful-info"], ["Trip Map", "trip-map"], ["Cost Details", "cost"], ["Dates & Price", "dates"], ["Itinerary", "itinerary"], ["Overview", "overview"]] as const) {
+    await expect(links.getByRole("link")).toHaveText(["Overview", "Itinerary", "At a Glance", "Trip Map", "Cost Details", "Dates & Price", "Useful Info", "Know Before You Go", "Packing List", "FAQs"]);
+    for (const [label, id] of [["FAQs", "faqs"], ["Packing List", "packing"], ["Know Before You Go", "know-before"], ["Useful Info", "useful-info"], ["Trip Map", "trip-map"], ["Cost Details", "cost"], ["Dates & Price", "dates"], ["At a Glance", "at-a-glance"], ["Itinerary", "itinerary"], ["Overview", "overview"]] as const) {
       const link = links.getByRole("link", { name: label });
       await link.click();
       await expect(link).toHaveAttribute("aria-current", "location");

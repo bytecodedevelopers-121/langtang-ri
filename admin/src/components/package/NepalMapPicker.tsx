@@ -1,7 +1,7 @@
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { MAP_SIZE, mapToGps, projectToMap } from "@/lib/nepalMap/map-projection";
-import { MAP_VIEW_BOX, mapRegions } from "@/lib/nepalMap/map-regions";
-import { regionAt } from "@/lib/nepalMap/regionAt";
+import { MAP_VIEW_BOX, mapRegions, otherDistricts } from "@/lib/nepalMap/map-regions";
+import { isOnMap } from "@/lib/nepalMap/regionAt";
 import type { Coordinates } from "@/lib/nepalMap/coordinates";
 import { cn } from "@/utils";
 
@@ -19,7 +19,7 @@ export function NepalMapPicker({ pin, region, onPlace }: NepalMapPickerProps) {
   const map = useRef<HTMLDivElement>(null);
   const position = pin && projectToMap(pin.latitude, pin.longitude);
 
-  const place = (point: { x: number; y: number }) => regionAt(point) && onPlace(mapToGps(point));
+  const place = (point: { x: number; y: number }) => isOnMap(point) && onPlace(mapToGps(point));
   const placeAtPointer = (event: MouseEvent) => {
     const box = map.current?.getBoundingClientRect();
     if (!box) return;
@@ -41,6 +41,9 @@ export function NepalMapPicker({ pin, region, onPlace }: NepalMapPickerProps) {
       {/* The keyboard works on the pin itself, and the coordinates can be typed. */}
       <div ref={map} data-testid="nepal-map" onClick={placeAtPointer} className="relative min-w-[560px] cursor-crosshair">
         <svg aria-hidden="true" viewBox={MAP_VIEW_BOX} className="block h-auto w-full select-none">
+          {otherDistricts.map(({ name, path }) => (
+            <path key={name} d={path} strokeLinejoin="round" className="fill-gray-100 stroke-gray-300 stroke-[0.75]" />
+          ))}
           {mapRegions.map(({ slug, path }) => (
             <path
               key={slug}
@@ -49,9 +52,13 @@ export function NepalMapPicker({ pin, region, onPlace }: NepalMapPickerProps) {
               className={cn("stroke-white stroke-[1.5] transition-colors", slug === region ? "fill-indigo-500" : "fill-gray-300 hover:fill-gray-400")}
             />
           ))}
-          {mapRegions.map(({ slug, name, label: [x, y] }) => (
-            <text key={slug} x={x} y={y} textAnchor="middle" className={cn("pointer-events-none text-[13px] font-medium", slug === region ? "fill-white" : "fill-gray-700")}>
-              {name}
+          {mapRegions.map(({ slug, title: { lines, x, y } }) => (
+            <text key={slug} y={y} textAnchor="middle" className={cn("pointer-events-none text-[12px] font-medium", slug === region ? "fill-white" : "fill-gray-700")}>
+              {lines.map((line, index) => (
+                <tspan key={line} x={x} dy={index === 0 ? 0 : 14}>
+                  {line}
+                </tspan>
+              ))}
             </text>
           ))}
         </svg>

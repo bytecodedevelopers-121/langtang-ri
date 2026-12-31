@@ -24,8 +24,10 @@ interface FormShellProps<F extends FieldValues> {
 function showFirstError(form: HTMLFormElement) {
   const field = form.querySelector<HTMLElement>('[aria-invalid="true"], [data-form-error]');
   if (!field) return;
-  const closed = field.closest("details");
-  if (closed && !closed.open) {
+  // A row can be inside another one.
+  for (let row = field.closest("details"); row; row = row.parentElement?.closest("details") ?? null) {
+    if (row.open) continue;
+    const closed = row;
     // At once: while it still unfolds, the field isn’t yet where it will be.
     closed.dataset.instant = "";
     closed.open = true;

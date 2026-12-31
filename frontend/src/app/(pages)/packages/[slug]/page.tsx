@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { AddOnTrips } from "@/components/package-details/AddOnTrips";
 import { BookingCard } from "@/components/package-details/BookingCard";
 import { ExchangeRates } from "@/components/package-details/ExchangeRates";
 import { MobileBookingBar } from "@/components/package-details/MobileBookingBar";
 import { PackageActions } from "@/components/package-details/PackageActions";
 import { PackageBody } from "@/components/package-details/PackageBody";
 import { PackageFacts } from "@/components/package-details/PackageFacts";
-import { RouteExplorer } from "@/components/package-details/RouteExplorer";
+import { PackageHero } from "@/components/package-details/PackageHero";
 import { SectionNav } from "@/components/package-details/SectionNav";
 import { StickyColumn } from "@/components/package-details/StickyColumn";
+import { TravellerReviews } from "@/components/package-details/TravellerReviews";
 import { PackageCard } from "@/components/packages/PackageCard";
 import { BreadcrumbBar } from "@/components/sections/BreadcrumbBar";
 import { Container } from "@/components/ui/Container";
@@ -17,15 +18,16 @@ import { routes } from "@/config/routes";
 import { getBookingOptions } from "@/features/bookings/api/get-booking-options";
 import { lowestRate } from "@/features/bookings/lib/quote";
 import { getExchangeRates } from "@/features/exchange-rates/api/get-exchange-rates";
-import { getPackage, getPackageDetails, getRelatedPackages } from "@/features/packages/api/get-package-details";
+import { getAddOnPackages, getPackage, getPackageDetails, getRelatedPackages } from "@/features/packages/api/get-package-details";
 import { getPackages } from "@/features/packages/api/get-packages";
 import { packageSections } from "@/features/packages/lib/package-sections";
+import { packageTitle } from "@/features/packages/lib/package-title";
 import type { PackageDetails } from "@/features/packages/types/package-details.types";
 import type { TravelPackage } from "@/features/packages/types/package.types";
 import { getPackageReviews } from "@/features/testimonials/api/get-testimonials";
 import { redirectOrNotFound } from "@/lib/seo/redirect-or-not-found";
 import { searchDescription } from "@/lib/seo/search-description";
-import { serializeJsonLd, tripJsonLd } from "@/lib/seo/structured-data";
+import { faqJsonLd, serializeJsonLd, tripJsonLd } from "@/lib/seo/structured-data";
 
 type PackagePageProps = PageProps<"/packages/[slug]">;
 
@@ -59,10 +61,13 @@ export async function generateMetadata(props: PackagePageProps): Promise<Metadat
 
 export default async function PackagePage(props: PackagePageProps) {
   const item = await findPackage(props);
-  const [details, related, reviews, options, rates] = await Promise.all([getPackageDetails(item), getRelatedPackages(item), getPackageReviews(item.slug), getBookingOptions(), getExchangeRates()]);
+  const [details, reviews, options, rates] = await Promise.all([getPackageDetails(item), getPackageReviews(item.slug), getBookingOptions(), getExchangeRates()]);
+  const addOns = await getAddOnPackages(item, details?.addOns.packageIds ?? []);
+  const related = await getRelatedPackages(item, addOns);
   const sections = details ? packageSections(details) : [];
   const { departures, groupPrices } = details ?? { departures: [], groupPrices: [] };
-  const title = `${item.name} – ${item.days} ${item.days === 1 ? "Day" : "Days"}`;
+  const title = packageTitle(item);
+  const questions = details?.faqs.flatMap(({ items }) => items) ?? [];
 
   const from = lowestRate(item.price, departures, groupPrices, options);
   const trip = tripJsonLd({ item, description: describe(item, details), itinerary: details?.itinerary ?? [], departures, from, reviews });
@@ -70,6 +75,7 @@ export default async function PackagePage(props: PackagePageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(trip) }} />
+      {questions.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd(questions)) }} />}
       <BreadcrumbBar
         crumbs={[
           { label: "Home", path: routes.home },
@@ -83,17 +89,7 @@ export default async function PackagePage(props: PackagePageProps) {
           <h1 className="min-w-0 font-display text-4xl leading-[1.2] break-words text-ink md:text-5xl">{title}</h1>
           <PackageActions title={title} />
         </div>
-        <div className="mt-7">
-          {details?.route ? (
-            <RouteExplorer route={details.route} />
-          ) : (
-            item.image && (
-              <div className="relative h-[280px] overflow-hidden rounded-[20px] bg-line sm:h-[468px]">
-                <Image src={item.image} alt={item.imageAlt || item.name} fill preload sizes="(min-width: 1368px) 1320px, 100vw" className="object-cover" />
-              </div>
-            )
-          )}
-        </div>
+        <div className="mt-7"><PackageHero item={item} route={details?.route ?? null} /></div>
         <div className="mt-7"><PackageFacts item={item} details={details} /></div>
       </Container>
 
@@ -107,9 +103,13 @@ export default async function PackagePage(props: PackagePageProps) {
               {rates.length > 0 && <ExchangeRates rates={rates} from={from} />}
             </StickyColumn>
           </aside>
-          {details && <PackageBody item={item} details={details} reviews={reviews} />}
+          {details && <PackageBody item={item} details={details} />}
         </Container>
       </div>
+
+      {reviews.length > 0 && <TravellerReviews reviews={reviews} tripName={item.name} />}
+
+      {details && addOns.length > 0 && <AddOnTrips intro={details.addOns.intro} packages={addOns} />}
 
       {related.length > 0 && (
         <section className="py-16 lg:py-20 print:hidden">

@@ -15,6 +15,7 @@ export interface MapLocation {
 }
 
 export interface TravelPackage {
+  id: string;
   slug: string;
   name: string;
   image: string | null;

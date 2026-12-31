@@ -6,7 +6,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { FilesService } from '../src/modules/files/files.service';
 import { MediaRepository } from '../src/modules/media/media.repository';
 import { MediaService } from '../src/modules/media/media.service';
-import { CreatePackageDto, PackageDeparturesDto, PackageDetailsDto, PackageGroupPricesDto, PackageRouteDto } from '../src/modules/package/dto';
+import { CreatePackageDto, EMPTY_PACKAGE_DETAILS, PackageDeparturesDto, PackageDetailsDto, PackageGroupPricesDto, PackageRouteDto } from '../src/modules/package/dto';
 import { slugify } from '../src/lib/slugify';
 import { SAMPLE_PACKAGES, type SamplePackage } from './package-samples';
 
@@ -63,7 +63,8 @@ async function seedPackage(sample: SamplePackage, sortOrder: number) {
     isActive: true,
     sortOrder,
   });
-  const details = PackageDetailsDto.parse(sample.details);
+  const addOns = await prisma.package.findMany({ where: { slug: { in: sample.addOns?.slugs ?? [] } }, select: { id: true } });
+  const details = PackageDetailsDto.parse({ ...EMPTY_PACKAGE_DETAILS, ...sample.details, addOns: { intro: sample.addOns?.intro ?? '', packageIds: addOns.map(({ id }) => id) } });
   const route = PackageRouteDto.parse({ ...sample.route, stops });
   const { groupPrices } = PackageGroupPricesDto.parse({
     groupPrices: sample.groupPrices.map(([minPeople, maxPeople, price]) => ({ minPeople, maxPeople, price, offerPrice: null })),
@@ -76,6 +77,7 @@ async function seedPackage(sample: SamplePackage, sortOrder: number) {
   await prisma.package.create({
     data: {
       ...basics,
+      ...sample.seo,
       slug,
       mapRegion: mapLocation?.region,
       mapLatitude: mapLocation?.latitude,

@@ -23,6 +23,6 @@ describe("getPackageReviews", () => {
 
   it("shows samples only while there are no reviews at all", async () => {
     mockApi([], []);
-    expect(await getPackageReviews("langtang")).toHaveLength(3);
+    expect(await getPackageReviews("langtang")).toHaveLength(5);
   });
 });

@@ -20,12 +20,19 @@ const schema = z.object({
         accommodation: z.string().trim().max(100),
         meals: z.string().trim().max(100),
         maxAltitude: altitudeField.nullable(),
+        route: z.string().trim().max(150).optional(),
+        distance: z.string().trim().max(100).optional(),
+        duration: z.string().trim().max(100).optional(),
+        sleepAltitude: altitudeField.nullable().optional(),
       }),
     )
     .max(100, "Use at most 100 days"),
 });
 
 type FormValues = z.infer<typeof schema>;
+
+/** Filled in for days saved without them, or the form would count as changed once it opens. */
+const NO_GLANCE = { route: "", distance: "", duration: "", sleepAltitude: null };
 
 interface PackageItineraryFormProps extends DetailsFormProps {
   /** As saved. */
@@ -38,7 +45,7 @@ interface PackageItineraryFormProps extends DetailsFormProps {
 export function PackageItineraryForm({ defaultValues: saved, route, durationDays, onOpenRoute, onSubmit }: PackageItineraryFormProps) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { itineraryIntro: saved?.itineraryIntro ?? "", itinerary: saved?.itinerary ?? [] },
+    defaultValues: { itineraryIntro: saved?.itineraryIntro ?? "", itinerary: saved?.itinerary.map((day) => ({ ...NO_GLANCE, ...day })) ?? [] },
   });
   const { register, control, getValues, formState: { errors } } = form;
   const { fields, append, insert, remove, move } = useFieldArray({ control, name: "itinerary" });
@@ -50,7 +57,7 @@ export function PackageItineraryForm({ defaultValues: saved, route, durationDays
         label="Days"
         description={`Click a day to edit it, or drag it to another place. ${fields.length === durationDays ? `All ${durationDays} days of the trip are here.` : `The trip has ${durationDays} days under Basics, and ${fields.length} ${fields.length === 1 ? "is" : "are"} here.`}`}
         fields={fields}
-        onAdd={() => append({ title: "", description: "", accommodation: "", meals: "", maxAltitude: null })}
+        onAdd={() => append({ title: "", description: "", accommodation: "", meals: "", maxAltitude: null, ...NO_GLANCE })}
         onRemove={remove}
         onMove={move}
         onDuplicate={(index) => insert(index + 1, getValues(`itinerary.${index}`), { shouldFocus: false })}
@@ -70,6 +77,13 @@ export function PackageItineraryForm({ defaultValues: saved, route, durationDays
               <Input id={`itinerary-${index}-accommodation`} label="Accommodation" placeholder="e.g. Local Tea House" error={error?.accommodation?.message} {...register(`itinerary.${index}.accommodation`)} />
               <Input id={`itinerary-${index}-meals`} label="Meals" placeholder="e.g. B, L, D" error={error?.meals?.message} {...register(`itinerary.${index}.meals`)} />
               <Input id={`itinerary-${index}-maxAltitude`} label="Highest point (metres)" type="number" error={error?.maxAltitude?.message} {...register(`itinerary.${index}.maxAltitude`, optionalNumber)} />
+              <div className="grid gap-3 border-t border-gray-100 pt-4 sm:col-span-3 sm:grid-cols-2">
+                <p className="text-xs text-gray-500 sm:col-span-2">For the table and altitude chart under “Trek at a Glance”. The website shows them once a day has a distance or time.</p>
+                <Input id={`itinerary-${index}-route`} label="Route" placeholder="e.g. Banthanti to Ghorepani" hint="The title is used when this is empty." error={error?.route?.message} {...register(`itinerary.${index}.route`)} />
+                <Input id={`itinerary-${index}-distance`} label="Distance" placeholder="e.g. 7–9 km walk" error={error?.distance?.message} {...register(`itinerary.${index}.distance`)} />
+                <Input id={`itinerary-${index}-duration`} label="Time" placeholder="e.g. 4–5 hrs walk" error={error?.duration?.message} {...register(`itinerary.${index}.duration`)} />
+                <Input id={`itinerary-${index}-sleepAltitude`} label="Night at (metres)" type="number" error={error?.sleepAltitude?.message} {...register(`itinerary.${index}.sleepAltitude`, optionalNumber)} />
+              </div>
             </div>
           );
         }}

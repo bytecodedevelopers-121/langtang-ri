@@ -32,8 +32,9 @@ export function MapLocationFields() {
   const update = (next: Partial<MapLocationValues>) =>
     setValue("mapLocation", { ...getValues("mapLocation"), ...next }, { shouldDirty: true, shouldValidate: formState.isSubmitted });
   const move = (text: string) => {
-    const drawn = drawnRegion(readPin(text));
-    update({ coordinates: text, ...(drawn && !chosenByHand && { region: drawn }) });
+    const position = readPin(text);
+    // Empty in a district without a region, so that the one from before isn't saved by mistake.
+    update({ coordinates: text, ...(position && !chosenByHand && { region: drawnRegion(position) }) });
   };
   const choose = (slug: string) => {
     setChosenByHand(slug !== "" && slug !== drawnRegion(pin));
@@ -67,7 +68,7 @@ export function MapLocationFields() {
         id="mapRegion"
         label="Region"
         placeholder="Choose a region"
-        hint="Filled in from the pin. Change it if the trek belongs to a neighbouring region."
+        hint="Filled in from the pin. Choose it yourself in the pale districts, or if the trek belongs to a neighbouring region."
         options={REGION_OPTIONS}
         error={errors?.region?.message}
         {...register("mapLocation.region")}

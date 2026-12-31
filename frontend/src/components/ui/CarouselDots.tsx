@@ -14,7 +14,8 @@ export function CarouselDots({ labels, active, onSelect, className }: CarouselDo
     <div className={cn("flex justify-center", className)}>
       {labels.map((label, index) => (
         <button
-          key={label}
+          // Two reviewers can share a name.
+          key={index}
           type="button"
           aria-label={label}
           aria-current={index === active ? "true" : undefined}

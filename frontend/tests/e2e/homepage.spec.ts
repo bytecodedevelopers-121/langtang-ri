@@ -38,6 +38,64 @@ test("names a region on the map when it is hovered, and opens it on a quick clic
   await expect(region).toBeFocused();
 });
 
+for (const [width, height] of [[375, 800], [768, 1024], [1280, 720], [1920, 1080]] as const) {
+  test(`the hero fills a ${width}×${height} screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    expect(await page.locator("main > section").first().boundingBox()).toMatchObject({ y: 0, height });
+  });
+}
+
+for (const from of ["top", "bottom"] as const) {
+  test(`going home from the ${from} of another page shows the hero`, async ({ page }) => {
+    await page.goto("/about");
+    const links = page.locator('a[href="/"]').filter({ visible: true });
+    await (from === "top" ? links.first() : links.last()).click();
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("group", { name: "Trekking regions of Nepal" })).toBeVisible();
+    // Long enough for a smooth scroll to have moved it.
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+}
+
+test("opens a package on the hero itself, and goes back one step at a time", async ({ page }) => {
+  const hero = page.locator("main > section").first();
+  await hero.getByRole("button", { name: "Everest", exact: true }).click();
+  const trek = hero.getByRole("link", { name: /Everest Base Camp Trek/ }).filter({ visible: true });
+  await trek.click();
+  const opened = hero.getByRole("group", { name: /Everest Base Camp Trek/ });
+  await expect(opened.getByRole("group", { name: "Route map" })).toBeVisible();
+  await expect(opened.getByText("Duration")).toHaveCount(0);
+  await expect(opened.getByRole("link", { name: "View Details" })).toHaveAttribute("href", "/packages/everest-base-camp");
+  await expect(opened.getByRole("button", { name: "Back to Everest" })).toBeFocused();
+  await expect(page).toHaveURL("/");
+  await page.keyboard.press("Escape");
+  await expect(opened).toHaveCount(0);
+  await expect(trek).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "All regions" })).toHaveCount(0);
+});
+
+for (const width of [375, 768, 1440]) {
+  test(`an opened package fits at ${width}px, also when motion is reduced`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 800 });
+    await page.reload();
+    const hero = page.locator("main > section").first();
+    const height = (await hero.boundingBox())?.height;
+    await hero.locator(width < 1024 ? "button[data-region=langtang]" : "path[data-region=langtang]").click();
+    await hero.getByRole("link", { name: /Langtang Valley Trek/ }).filter({ visible: true }).click();
+    // Fully inside the hero, which hides what sticks out.
+    const details = hero.getByRole("link", { name: "View Details" });
+    await details.click({ trial: true });
+    expect(await hero.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await hero.getByRole("button", { name: "Back to Langtang" }).click();
+    await expect(details).toHaveCount(0);
+    expect((await hero.boundingBox())?.height).toBe(height);
+  });
+}
+
 test("opens and closes regions at once when motion is reduced", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
@@ -49,9 +107,20 @@ test("opens and closes regions at once when motion is reduced", async ({ page })
   await expect(hero.locator("path[data-region=langtang]")).toBeFocused();
 });
 
-test("opens a region with the keyboard, and says when it has no treks", async ({ page }) => {
+test("opens a region with the keyboard, and says when it has no packages", async ({ page }) => {
   await page.getByRole("group", { name: "Trekking regions of Nepal" }).getByRole("button", { name: "Makalu" }).press("Enter");
-  await expect(page.getByRole("link", { name: "No treks here yet. See all packages" })).toHaveAttribute("href", "/packages");
+  await expect(page.getByRole("link", { name: "No packages here yet. See all packages" })).toHaveAttribute("href", "/packages");
+});
+
+test("shows the other districts, but they can't be opened", async ({ page }) => {
+  const map = page.getByRole("group", { name: "Trekking regions of Nepal" });
+  await expect(map.getByRole("button")).toHaveCount(17);
+  for (const name of ["Manaslu", "Rara & Jumla", "Kathmandu Valley", "Dhaulagiri & Dhorpatan"]) await expect(map.getByRole("button", { name, exact: true })).toBeVisible();
+  // Dang, in the west.
+  const box = (await map.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.26, box.y + box.height * 0.6);
+  await expect(page.locator("[data-map-tooltip=shown]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "All regions" })).toHaveCount(0);
 });
 
 test("lists regions and their treks below the map on a phone", async ({ page }) => {

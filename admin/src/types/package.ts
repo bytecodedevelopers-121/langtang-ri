@@ -52,6 +52,11 @@ export interface PackageDay {
   accommodation: string;
   meals: string;
   maxAltitude: number | null;
+  /** For the table of days on the website. Missing on days saved before there was one. */
+  route?: string;
+  distance?: string;
+  duration?: string;
+  sleepAltitude?: number | null;
 }
 
 /** Empty text and lists are left out of the website. */
@@ -63,12 +68,22 @@ export interface PackageDetails {
   grade: string;
   startsAndEnds: string;
   groupSize: string;
+  /** Missing on packages saved before there were any. */
+  facts?: { accommodation: string; meals: string; transport: string; guide: string; permits: string; language: string };
   itineraryIntro: string;
   itinerary: PackageDay[];
   included: string[];
   excluded: string[];
   departuresIntro: string;
   information: { title: string; text: string; points: string[] }[];
+  /** HTML from the full editor. Missing on packages saved before there were any. */
+  knowBefore?: { title: string; text: string }[];
+  /** Missing on packages saved before there was one. */
+  packing?: { intro: string; categories: { title: string; items: string[] }[] };
+  /** Missing on packages saved before there were any. */
+  addOns?: { intro: string; packageIds: string[] };
+  /** In groups. Missing on packages saved before there were any. */
+  faqs?: { title: string; items: { question: string; answer: string }[] }[];
 }
 
 export type StopLabel = "above" | "below" | "right";

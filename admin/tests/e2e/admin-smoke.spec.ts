@@ -140,7 +140,7 @@ test("places a package on the map of Nepal", async ({ page }) => {
   const box = (await map.boundingBox())!;
   await map.click({ position: { x: box.width * 0.02, y: box.height * 0.9 } });
   await expect(pin).toHaveCount(0);
-  await map.click({ position: { x: box.width * 0.66, y: box.height * 0.63 } });
+  await map.click({ position: { x: box.width * 0.675, y: box.height * 0.555 } });
   await expect(region).toHaveValue("langtang");
   await expect(coordinates).toHaveValue(/^2[78]\.\d+, 85\.\d+$/);
 
@@ -148,17 +148,21 @@ test("places a package on the map of Nepal", async ({ page }) => {
   await pin.hover();
   const now = (await map.boundingBox())!; // The page may have scrolled.
   await page.mouse.down();
-  await page.mouse.move(now.x + now.width * 0.53, now.y + now.height * 0.52, { steps: 5 });
+  await page.mouse.move(now.x + now.width * 0.48, now.y + now.height * 0.5, { steps: 5 });
   await page.mouse.up();
   await expect(region).toHaveValue("annapurna");
 
   // A region chosen by hand stays, even when the pin moves.
   await coordinates.fill("28.4001, 83.6900");
-  await expect(region).toHaveValue("mustang");
-  await region.selectOption({ label: "Annapurna" });
-  await pin.press("ArrowUp");
-  await expect(coordinates).not.toHaveValue("28.4001, 83.6900");
   await expect(region).toHaveValue("annapurna");
+  // In a district without a region there is nothing to fill in.
+  await coordinates.fill("27.7270, 83.5554");
+  await expect(region).toHaveValue("");
+  await region.selectOption({ label: "Lumbini" });
+  await pin.press("ArrowUp");
+  await expect(coordinates).not.toHaveValue("27.7270, 83.5554");
+  await expect(region).toHaveValue("lumbini");
+  await region.selectOption({ label: "Annapurna" });
 
   await coordinates.fill("83.8780, 28.5300");
   await save.click();

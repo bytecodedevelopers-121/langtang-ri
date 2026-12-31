@@ -17,12 +17,6 @@ export const sampleTestimonials: Testimonial[] = people.map(([name, photo, quote
   rating: 5,
 }));
 
-/** The slider shows a large photo, or none, so each sample shows one of the two. */
-export const samplePackageReviews: Testimonial[] = sampleTestimonials.slice(0, 3).map((review, index) => ({
-  ...review,
-  photoUrl: ["/images/about/trekker-valley.webp", "/images/about/trekker-hillside.webp"][index] ?? null,
-}));
-
 /** Every sample plays YouTube's own public demo video. */
 export const sampleVideos: VideoTestimonial[] = ["trek-suspension-bridge", "trek-forest-trail", "trek-ridge-walk", "adventure-hiking"].map((image, index) => ({
   id: `sample-video-${index + 1}`,

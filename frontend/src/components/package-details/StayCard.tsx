@@ -17,7 +17,7 @@ export function StayCard({ stop }: { stop: RouteStop }) {
   const day = `Day ${String(stop.day).padStart(2, "0")}`;
 
   return (
-    <section aria-label={`${day}: ${stay.name || stop.name}`} className="rounded-2xl border border-line bg-white p-2.5 shadow-card">
+    <section aria-label={`${day}: ${stay.name || stop.name}`} className="rounded-2xl border border-line bg-white p-2.5 shadow-card in-data-photo:border-l-4 in-data-photo:border-white/25 in-data-photo:border-l-brand in-data-photo:bg-ink/75 in-data-photo:text-white/85">
       <div className={cn("relative overflow-hidden rounded-xl bg-ink text-xs text-white", count > 0 ? "h-40" : "h-11")}>
         {photo && <Image src={photo.src} alt="" fill sizes="(min-width: 1024px) 400px, 100vw" className="object-cover" />}
         <div className="absolute inset-0 bg-linear-to-t from-ink/80 via-transparent to-ink/20" />
@@ -55,19 +55,19 @@ export function StayCard({ stop }: { stop: RouteStop }) {
 
       <div className="px-1.5 pt-3 pb-2 text-xs">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 className="text-lg text-ink">{stay.name || stop.name}</h2>
-          {stay.walk && <p className="text-brand-dark">{stay.walk}</p>}
+          <h2 className="text-lg text-ink in-data-photo:text-white">{stay.name || stop.name}</h2>
+          {stay.walk && <p className="text-brand-dark in-data-photo:text-red-300">{stay.walk}</p>}
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {stay.name && stay.name !== stop.name && <p className="flex items-center gap-1.5"><MapPin aria-hidden="true" strokeWidth={1.5} className="size-3.5 text-brand" />{stop.name}</p>}
-          <p className="text-brand">{stay.amenities.join(" • ")}</p>
+          {stay.name && stay.name !== stop.name && <p className="flex items-center gap-1.5"><MapPin aria-hidden="true" strokeWidth={1.5} className="size-3.5 text-brand in-data-photo:text-red-300" />{stop.name}</p>}
+          <p className="text-brand in-data-photo:text-red-300">{stay.amenities.join(" • ")}</p>
         </div>
         <RichText html={stay.description} className="mt-5 min-h-12 leading-4" />
-        {stay.highlights.length > 0 && <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-2.5">
-          <h3 className="flex items-center gap-2 font-bold text-ink uppercase"><Flag aria-hidden="true" className="size-3 text-brand" />{day} Highlights</h3>
+        {stay.highlights.length > 0 && <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-2.5 in-data-photo:border-white/15 in-data-photo:bg-white/5">
+          <h3 className="flex items-center gap-2 font-bold text-ink uppercase in-data-photo:text-white"><Flag aria-hidden="true" className="size-3 text-brand in-data-photo:text-red-300" />{day} Highlights</h3>
           <ul className="mt-1.5 space-y-1">
             {stay.highlights.map((item) => (
-              <li key={item} className="flex items-start gap-2"><CircleCheck aria-hidden="true" className="mt-px size-3.5 shrink-0 text-brand" /><RichTextItem html={item} /></li>
+              <li key={item} className="flex items-start gap-2"><CircleCheck aria-hidden="true" className="mt-px size-3.5 shrink-0 text-brand in-data-photo:text-red-300" /><RichTextItem html={item} /></li>
             ))}
           </ul>
         </div>}

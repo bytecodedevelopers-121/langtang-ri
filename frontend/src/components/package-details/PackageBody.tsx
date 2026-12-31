@@ -3,17 +3,19 @@ import { RichText, RichTextItem } from "@/components/ui/RichText";
 import { packageSections } from "@/features/packages/lib/package-sections";
 import type { PackageDetails } from "@/features/packages/types/package-details.types";
 import type { TravelPackage } from "@/features/packages/types/package.types";
-import type { Testimonial } from "@/features/testimonials/types/testimonial.types";
 import { DatesAndPrices } from "./DatesAndPrices";
+import { AtAGlance } from "./AtAGlance";
 import { IncludedLists } from "./IncludedLists";
 import { Itinerary } from "./Itinerary";
-import { TravellerReviews } from "./TravellerReviews";
+import { KnowBefore } from "./KnowBefore";
+import { PackageFaqs } from "./PackageFaqs";
+import { PackingList } from "./PackingList";
 import { TripMaps } from "./TripMaps";
 import { UsefulInformation } from "./UsefulInformation";
 
 /** The page's main column. Sections with nothing in them are left out. */
-export function PackageBody({ item, details, reviews }: { item: TravelPackage; details: PackageDetails; reviews: Testimonial[] }) {
-  const { headline, overview, highlights, itinerary, included, excluded, departures, tripMaps, information } = details;
+export function PackageBody({ item, details }: { item: TravelPackage; details: PackageDetails }) {
+  const { headline, overview, highlights, itinerary, glance, included, excluded, departures, tripMaps, information, knowBefore, packing, faqs } = details;
   const shown = new Set(packageSections(details).map(({ id }) => id));
 
   return (
@@ -35,11 +37,14 @@ export function PackageBody({ item, details, reviews }: { item: TravelPackage; d
         </section>
       )}
       {shown.has("itinerary") && <Itinerary intro={details.itineraryIntro} days={itinerary} />}
+      {shown.has("at-a-glance") && <AtAGlance days={glance} />}
       {shown.has("trip-map") && <TripMaps maps={tripMaps} tripName={item.name} />}
       {shown.has("cost") && <IncludedLists included={included} excluded={excluded} />}
       {shown.has("dates") && <DatesAndPrices slug={item.slug} days={item.days} intro={details.departuresIntro} departures={departures} />}
       {shown.has("useful-info") && <UsefulInformation topics={information} />}
-      {reviews.length > 0 && <TravellerReviews reviews={reviews} />}
+      {shown.has("know-before") && <KnowBefore topics={knowBefore} />}
+      {shown.has("packing") && <PackingList {...packing} />}
+      {shown.has("faqs") && <PackageFaqs groups={faqs} />}
     </div>
   );
 }

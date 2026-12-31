@@ -1,7 +1,10 @@
 import type { CreatePackageDtoType, PackageDetailsDtoType, PackageRouteDtoType } from '../src/modules/package/dto';
+import { GHOREPANI_POON_HILL } from './ghorepani-sample';
 
 type Day = PackageDetailsDtoType['itinerary'][number];
 type Stop = PackageRouteDtoType['stops'][number];
+
+type NewerParts = 'facts' | 'knowBefore' | 'packing' | 'faqs';
 
 export interface SamplePackage {
   basics: Omit<CreatePackageDtoType, 'destinationId' | 'activityId' | 'imageUrl' | 'isActive' | 'overview'>;
@@ -9,8 +12,12 @@ export interface SamplePackage {
   activity: string;
   /** Files in frontend/public/images. */
   photo: string;
-  details: PackageDetailsDtoType;
+  /** Most leave out the newer parts. */
+  details: Omit<PackageDetailsDtoType, NewerParts | 'addOns'> & Partial<Pick<PackageDetailsDtoType, NewerParts>>;
   route: Omit<PackageRouteDtoType, 'stops'> & { stops: (Stop & { photo?: { file: string; caption: string } })[] };
+  /** Trips to combine it with, by slug. They must come before it in the list. */
+  addOns?: { intro: string; slugs: string[] };
+  seo?: { metaTitle: string; metaDescription: string; imageAlt: string };
   /** [from, to, price per person]. */
   groupPrices: [minPeople: number, maxPeople: number, price: number][];
   /** Each is used on its next occurrence: [month, day, places left, own price]. */
@@ -439,4 +446,5 @@ export const SAMPLE_PACKAGES: SamplePackage[] = [
     groupPrices: [[1, 1, 320], [2, 4, 290], [5, 8, 265], [9, 12, 245]],
     departures: [[2, 6, 12], [2, 20, 8], [3, 13, 12], [10, 9, 10], [11, 20, 12]],
   },
+  GHOREPANI_POON_HILL,
 ];

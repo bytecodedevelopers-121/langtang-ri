@@ -1,8 +1,8 @@
+import { TestimonialCarousel } from "@/components/testimonials/TestimonialCarousel";
 import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import type { HomeSections } from "@/features/site-pages/types/home.types";
 import { getTestimonials } from "@/features/testimonials/api/get-testimonials";
-import { TestimonialCarousel } from "./TestimonialCarousel";
 
 export async function Testimonials({ heading, intro }: HomeSections["testimonials"]) {
   const testimonials = await getTestimonials(10);

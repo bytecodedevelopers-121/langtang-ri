@@ -1,19 +1,23 @@
 import { Fragment, useCallback, useState } from "react";
-import { CalendarCheck, CalendarDays, FileText, Info, ListChecks, Map as MapIcon, PlaneTakeoff, Route, Search, Settings2, Users } from "lucide-react";
+import { Backpack, BookOpen, CalendarCheck, CalendarDays, CircleHelp, FileText, Info, ListChecks, ListPlus, Map as MapIcon, PlaneTakeoff, Route, Search, Settings2, Users } from "lucide-react";
 import { useSearchParams, useParams } from "react-router-dom";
 import { BookingList } from "@/components/booking/BookingList";
 import { PageCard } from "@/components/layout/PageCard";
 import { TabPanel } from "@/components/layout/TabPanel";
 import { Tabs } from "@/components/layout/Tabs";
 import { DuplicatePackage } from "@/components/package/DuplicatePackage";
+import { PackageAddOnsForm } from "@/components/package/PackageAddOnsForm";
 import { PackageChecklist } from "@/components/package/PackageChecklist";
 import { PackageDeparturesForm } from "@/components/package/PackageDeparturesForm";
+import { PackageFaqsForm } from "@/components/package/PackageFaqsForm";
 import { PackageForm } from "@/components/package/PackageForm";
 import { PackageGroupPricesForm } from "@/components/package/PackageGroupPricesForm";
 import { PackageIncludedForm } from "@/components/package/PackageIncludedForm";
 import { PackageInformationForm } from "@/components/package/PackageInformationForm";
 import { PackageItineraryForm } from "@/components/package/PackageItineraryForm";
+import { PackageKnowBeforeForm } from "@/components/package/PackageKnowBeforeForm";
 import { PackageOverviewForm } from "@/components/package/PackageOverviewForm";
+import { PackagePackingForm } from "@/components/package/PackagePackingForm";
 import { PackageRouteForm } from "@/components/package/PackageRouteForm";
 import { PackageSeoForm } from "@/components/package/PackageSeoForm";
 import { PackageTripMapsForm } from "@/components/package/PackageTripMapsForm";
@@ -39,6 +43,10 @@ const TABS = [
   { value: "departures", label: "Departures", icon: PlaneTakeoff },
   { value: "bookings", label: "Bookings", icon: CalendarCheck },
   { value: "info", label: "Useful info", icon: Info },
+  { value: "know", label: "Know before you go", icon: BookOpen },
+  { value: "packing", label: "Packing list", icon: Backpack },
+  { value: "faqs", label: "FAQs", icon: CircleHelp },
+  { value: "addons", label: "Add-on trips", icon: ListPlus },
   { value: "seo", label: "SEO", icon: Search },
 ];
 
@@ -60,6 +68,10 @@ export default function PackageDetailPage() {
   const updateItinerary = useUpdatePackageDetails(id, "Itinerary");
   const updateIncluded = useUpdatePackageDetails(id, "What’s included");
   const updateInformation = useUpdatePackageDetails(id, "Useful info");
+  const updateKnowBefore = useUpdatePackageDetails(id, "Know before you go");
+  const updatePacking = useUpdatePackageDetails(id, "Packing list");
+  const updateAddOns = useUpdatePackageDetails(id, "Add-on trips");
+  const updateFaqs = useUpdatePackageDetails(id, "FAQs");
   const updateRoute = useUpdatePackageRoute(id);
   const updateTripMaps = useUpdatePackageTripMaps(id);
   const updateGroupPrices = useUpdatePackageGroupPrices(id);
@@ -121,6 +133,18 @@ export default function PackageDetailPage() {
             {tab === "bookings" && <BookingList trip={item} />}
             <TabPanel name="info" isOpen={tab === "info"} onUnsavedChange={markUnsaved}>
               <PackageInformationForm defaultValues={item.details} onSubmit={save(updateInformation.mutateAsync)} />
+            </TabPanel>
+            <TabPanel name="know" isOpen={tab === "know"} onUnsavedChange={markUnsaved}>
+              <PackageKnowBeforeForm defaultValues={item.details} onSubmit={save(updateKnowBefore.mutateAsync)} />
+            </TabPanel>
+            <TabPanel name="packing" isOpen={tab === "packing"} onUnsavedChange={markUnsaved}>
+              <PackagePackingForm defaultValues={item.details} onSubmit={save(updatePacking.mutateAsync)} />
+            </TabPanel>
+            <TabPanel name="faqs" isOpen={tab === "faqs"} onUnsavedChange={markUnsaved}>
+              <PackageFaqsForm defaultValues={item.details} onSubmit={save(updateFaqs.mutateAsync)} />
+            </TabPanel>
+            <TabPanel name="addons" isOpen={tab === "addons"} onUnsavedChange={markUnsaved}>
+              <PackageAddOnsForm packageId={item.id} defaultValues={item.details} onSubmit={save(updateAddOns.mutateAsync)} />
             </TabPanel>
             <TabPanel name="seo" isOpen={tab === "seo"} onUnsavedChange={markUnsaved}>
               <PackageSeoForm item={item} onSubmit={save(updateSeo.mutateAsync)} />

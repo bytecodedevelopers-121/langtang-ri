@@ -326,7 +326,7 @@ describe("packages", () => {
     const reply = (...items: object[]) => fetchMock.mockResolvedValueOnce(ok({ items, meta: { totalPages: 1 } }));
     const load = async () => (await import("@/features/regions/api/get-map-treks")).getMapTreks();
     reply({ ...item("abc"), mapLocation: { region: "annapurna", latitude: 28.53, longitude: 83.878 } }, { ...item("tibet"), mapLocation: null });
-    expect(await load()).toEqual([{ slug: "abc", name: "abc", days: 7, price: 690.5, region: "annapurna", x: expect.closeTo(688.7, 0), y: expect.closeTo(403.7, 0) }]);
+    expect(await load()).toEqual([{ slug: "abc", name: "abc", days: 7, price: 690.5, region: "annapurna", x: expect.closeTo(688.1, 0), y: expect.closeTo(409.7, 0) }]);
     reply({ ...item("tibet"), mapLocation: null });
     expect((await load()).length).toBeGreaterThan(1);
 
@@ -373,7 +373,7 @@ describe("package details", () => {
     { name: "A", altitude: 1500, day: 1, x: 0, y: 0, label: "above", stay },
     { name: "B", altitude: 4984, day: 2, x: 50, y: 100, label: "right", stay },
   ];
-  const trek = { slug: "loop", name: "Loop", image: null, days: 7, price: 690, mapLocation: null, destination: { slug: "n", name: "N" }, activity: { slug: "t", name: "T" }, seasons: [], isFeatured: false, imageAlt: "", metaTitle: "", metaDescription: "" };
+  const trek = { id: "p1", slug: "loop", name: "Loop", image: null, days: 7, price: 690, mapLocation: null, destination: { slug: "n", name: "N" }, activity: { slug: "t", name: "T" }, seasons: [], isFeatured: false, imageAlt: "", metaTitle: "", metaDescription: "" };
   const load = async () => (await import("@/features/packages/api/get-package-details")).getPackageDetails(trek);
 
   it("come from the admin for a real package, never from the sample", async () => {
@@ -384,10 +384,64 @@ describe("package details", () => {
     expect(result?.route?.stops.map(({ x, y, isHighest }) => [x, y, isHighest])).toEqual([[0, 0, false], [436, 468, true]]);
 
     fetchMock.mockResolvedValueOnce(ok({ details: null, route: null, departures: [] }));
-    expect(await load()).toMatchObject({ route: null, itinerary: [], maxAltitude: null, groupPrices: [], tripMaps: [] });
+    expect(await load()).toMatchObject({ route: null, itinerary: [], maxAltitude: null, groupPrices: [], tripMaps: [], knowBefore: [], packing: { intro: "", categories: [] }, faqs: [] });
 
     fetchMock.mockRejectedValueOnce(new Error("offline"));
     expect(await load()).toBeNull();
+  });
+
+  it("have a table of days once one has a distance or a time", async () => {
+    const plain = details.itinerary[0]!;
+    const answered = (itinerary: object[]) => ok({ details: { ...details, itinerary }, route: null, departures: [] });
+    fetchMock.mockResolvedValueOnce(answered([plain]));
+    expect((await load())!.glance).toEqual([]);
+    fetchMock.mockResolvedValueOnce(answered([plain, { ...plain, route: "A to B", distance: "9 km", duration: "", sleepAltitude: 3000 }]));
+    expect((await load())!.glance).toEqual([
+      { day: 1, route: "Trek", distance: "", duration: "", maxAltitude: 3870, sleepAltitude: null },
+      { day: 2, route: "A to B", distance: "9 km", duration: "", maxAltitude: 3870, sleepAltitude: 3000 },
+    ]);
+  });
+
+  it("draw altitudes between round numbers", async () => {
+    const { altitudeScale } = await import("@/features/packages/lib/altitude-scale");
+    expect(altitudeScale([1300, 3210])).toEqual({ low: 1000, high: 3500, ticks: [1000, 1500, 2000, 2500, 3000, 3500] });
+    expect(altitudeScale([1400, 1400])).toEqual({ low: 1400, high: 1600, ticks: [1400, 1500, 1600] });
+    for (const altitudes of [[190, 1400], [0, 8848], [1400, 5545]]) {
+      const { low, high, ticks } = altitudeScale(altitudes);
+      expect(low).toBeLessThanOrEqual(altitudes[0]!);
+      expect(high).toBeGreaterThanOrEqual(altitudes[1]!);
+      expect(ticks.length).toBeLessThanOrEqual(7);
+    }
+  });
+
+  it("show the add-on trips that still exist, and don't repeat them as related", async () => {
+    const { getAddOnPackages, getRelatedPackages } = await import("@/features/packages/api/get-package-details");
+    const { samplePackages } = await import("@/features/packages/data/sample-packages");
+    fetchMock.mockRejectedValue(new Error("offline"));
+    const item = samplePackages[0]!;
+    const addOns = await getAddOnPackages(item, ["druk-path", "deleted", item.id, "chitwan-safari"]);
+    expect(addOns.map(({ slug }) => slug)).toEqual(["druk-path", "chitwan-safari"]);
+    const alike = (await getRelatedPackages(item))[0]!;
+    expect((await getRelatedPackages(item, [alike])).map(({ slug }) => slug)).not.toContain(alike.slug);
+    fetchMock.mockReset();
+  });
+
+  it("have a packing list and questions only when some were written, with safe text", async () => {
+    const { packageSections } = await import("@/features/packages/lib/package-sections");
+    const answered = (extra: object) => ok({ details: { ...details, ...extra }, route: null, departures: [] });
+    // Saved before there were questions.
+    fetchMock.mockResolvedValueOnce(answered({}));
+    const before = (await load())!;
+    expect(before.faqs).toEqual([]);
+    expect(packageSections(before).map(({ id }) => id)).not.toContain("faqs");
+    expect(packageSections(before).map(({ id }) => id)).not.toContain("packing");
+
+    fetchMock.mockResolvedValueOnce(answered({ knowBefore: [{ title: "Permits", text: '<h2 id="overview" onclick="x()">Cost</h2><table><tbody><tr><td>NPR 3,000</td></tr></tbody></table><script>alert(1)</script>' }], packing: { intro: "Light", categories: [{ title: "Gear", items: ['<strong onclick="x()">Poles</strong>'] }] }, faqs: [{ title: "Booking", items: [{ question: "When?", answer: '<p onclick="x()">Early<script>alert(1)</script></p>' }] }] }));
+    const after = (await load())!;
+    expect(after.faqs).toEqual([{ title: "Booking", items: [{ question: "When?", answer: "<p>Early</p>" }] }]);
+    expect(after.knowBefore).toEqual([{ title: "Permits", text: "<h3>Cost</h3><table><tbody><tr><td>NPR 3,000</td></tr></tbody></table>" }]);
+    expect(after.packing).toEqual({ intro: "<p>Light</p>", categories: [{ title: "Gear", items: ["<strong>Poles</strong>"] }] });
+    expect(packageSections(after).slice(-3)).toEqual([{ id: "know-before", label: "Know Before You Go" }, { id: "packing", label: "Packing List" }, { id: "faqs", label: "FAQs" }]);
   });
 
   it("feed the home page's departures", async () => {
@@ -604,7 +658,7 @@ describe("an address without a page", () => {
 
 describe("what search engines read about a trip", () => {
   const item = {
-    slug: "loop", name: "Loop", image: "/a.jpg", imageAlt: "", metaTitle: "", metaDescription: "", days: 7, price: 690, mapLocation: null,
+    id: "p1", slug: "loop", name: "Loop", image: "/a.jpg", imageAlt: "", metaTitle: "", metaDescription: "", days: 7, price: 690, mapLocation: null,
     destination: { slug: "n", name: "Nepal" }, activity: { slug: "t", name: "Trekking" }, seasons: [], isFeatured: false,
   };
 

@@ -21,6 +21,7 @@
   /* The hero map. Its timings are in components/home/map-timing.ts. */
   --animate-map-draw: map-draw 1.5s cubic-bezier(0.65, 0, 0.35, 1) backwards;
   --animate-map-rise: map-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  --animate-map-zoom: map-zoom 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   --animate-map-fade: map-fade 0.5s ease-out backwards;
   --animate-map-drop: map-drop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
   --animate-map-line: map-draw 0.35s ease-out backwards;
@@ -52,6 +53,13 @@
     from {
       opacity: 0;
       transform: translateY(26px);
+    }
+  }
+
+  @keyframes map-zoom {
+    from {
+      opacity: 0;
+      transform: scale(0.35);
     }
   }
 

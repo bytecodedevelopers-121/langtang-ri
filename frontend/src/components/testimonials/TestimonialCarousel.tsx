@@ -1,16 +1,16 @@
 "use client";
 
-import { TestimonialCard } from "@/components/testimonials/TestimonialCard";
 import { CarouselDots } from "@/components/ui/CarouselDots";
 import type { Testimonial } from "@/features/testimonials/types/testimonial.types";
 import { useRotator } from "@/hooks/useRotator";
 import { cn } from "@/lib/utils";
+import { TestimonialCard } from "./TestimonialCard";
 
-export function TestimonialCarousel({ testimonials }: { testimonials: Testimonial[] }) {
+export function TestimonialCarousel({ testimonials, label = "Testimonials" }: { testimonials: Testimonial[]; label?: string }) {
   const { active, goTo, offsetOf, handlers } = useRotator(testimonials.length);
 
   return (
-    <div role="group" aria-roledescription="carousel" aria-label="Testimonials" className="touch-pan-y" {...handlers}>
+    <div role="group" aria-roledescription="carousel" aria-label={label} className="touch-pan-y" {...handlers}>
       <ul className="relative mx-auto mt-16 grid w-[min(557px,86vw)] pb-28">
         {testimonials.map((testimonial, index) => {
           const offset = offsetOf(index);

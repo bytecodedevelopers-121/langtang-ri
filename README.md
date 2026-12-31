@@ -19,7 +19,7 @@ cp .env.example .env            # then fill in the JWT secrets and SEED_ADMIN_PA
 npm install
 npx prisma migrate deploy
 npm run db:seed                 # creates the first super admin, menus, destinations and activities
-npm run db:seed:packages        # optional: five complete sample packages, for development
+npm run db:seed:packages        # optional: six complete sample packages, for development
 npm run dev                     # http://localhost:5000
 
 cd ../admin
@@ -75,6 +75,9 @@ with an error instead of "not found", so that search engines don't drop a page.
 and regions. Their standard texts are in `frontend/src/config/page-seo.ts`, with a copy in the admin that must stay the same.
 For Google, add two text settings under Global Settings: `google_analytics_id` (starts with `G-`; counts visits on the live
 site only, and only of visitors who accept the cookie notice that then appears) and `google_site_verification` (the code, or the whole tag, from Search Console).
+
+The regions on the map of Nepal, and which districts belong to each, are set in `tools/nepal-map/regions.json`. The shapes in the
+website and the admin and the list in the API are generated from it, so never edit those: see `tools/nepal-map/README.md`.
 
 A region's page (`/regions/langtang`) shows the packages placed in that region on the map. Regions without packages are left
 out of the list and the sitemap.

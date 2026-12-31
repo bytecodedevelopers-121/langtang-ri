@@ -1,7 +1,20 @@
-import type { GroupPrice, PackageDetails, RouteMap, RouteStop, StayPhoto, TripMap } from "../types/package-details.types";
+import type { FaqGroup, GlanceDay, GroupPrice, KnowBeforeTopic, PackageDetails, PackingList, RouteMap, RouteStop, StayPhoto, TripFacts, TripMap } from "../types/package-details.types";
 import { smoothPath } from "./smooth-path";
 
 /** Mirrors backend/src/modules/package/dto/package-details.dto.ts. */
+interface ApiDay {
+  title: string;
+  description: string;
+  accommodation: string;
+  meals: string;
+  maxAltitude: number | null;
+  /** These are missing on days saved before there was a table of days. */
+  route?: string;
+  distance?: string;
+  duration?: string;
+  sleepAltitude?: number | null;
+}
+
 interface ApiDetails {
   headline: string;
   overview: string;
@@ -11,11 +24,17 @@ interface ApiDetails {
   startsAndEnds: string;
   groupSize: string;
   itineraryIntro: string;
-  itinerary: { title: string; description: string; accommodation: string; meals: string; maxAltitude: number | null }[];
+  itinerary: ApiDay[];
   included: string[];
   excluded: string[];
   departuresIntro: string;
   information: { title: string; text: string; points: string[] }[];
+  /** These are missing on packages saved before there were any. */
+  knowBefore?: KnowBeforeTopic[];
+  packing?: PackingList;
+  faqs?: FaqGroup[];
+  facts?: TripFacts;
+  addOns?: PackageDetails["addOns"];
 }
 
 interface ApiRoute {
@@ -38,6 +57,13 @@ const MAP = { width: 872, height: 468 };
 export const endOfTrip = (startDate: string, days: number): string =>
   new Date(Date.parse(startDate) + (days - 1) * 86_400_000).toISOString().slice(0, 10);
 
+const NO_FACTS: TripFacts = { accommodation: "", meals: "", transport: "", guide: "", permits: "", language: "" };
+
+function toGlance(days: ApiDay[]): GlanceDay[] {
+  if (!days.some(({ distance, duration }) => distance || duration)) return [];
+  return days.map(({ title, route, distance = "", duration = "", maxAltitude, sleepAltitude = null }, index) => ({ day: index + 1, route: route || title, distance, duration, maxAltitude, sleepAltitude }));
+}
+
 function toRoute({ returnsToStart, stops }: ApiRoute): RouteMap | null {
   if (stops.length === 0) return null;
   const highest = Math.max(...stops.map(({ altitude }) => altitude));
@@ -59,6 +85,7 @@ export function toPackageDetails({ details, route, departures, groupPrices = [],
     grade: details?.grade ?? "",
     startsAndEnds: details?.startsAndEnds ?? "",
     groupSize: details?.groupSize ?? "",
+    facts: details?.facts ?? NO_FACTS,
     headline: details?.headline ?? "",
     overview: details?.overview ?? "",
     highlights: details?.highlights ?? [],
@@ -73,6 +100,7 @@ export function toPackageDetails({ details, route, departures, groupPrices = [],
         maxAltitude !== null && `Max. Altitude: ${maxAltitude.toLocaleString("en-US")}m`,
       ].filter((fact) => typeof fact === "string" && fact !== "") as string[],
     })),
+    glance: toGlance(details?.itinerary ?? []),
     included: details?.included ?? [],
     excluded: details?.excluded ?? [],
     departuresIntro: details?.departuresIntro ?? "",
@@ -80,5 +108,9 @@ export function toPackageDetails({ details, route, departures, groupPrices = [],
     groupPrices,
     tripMaps,
     information: details?.information ?? [],
+    knowBefore: details?.knowBefore ?? [],
+    packing: details?.packing ?? { intro: "", categories: [] },
+    faqs: details?.faqs ?? [],
+    addOns: details?.addOns ?? { intro: "", packageIds: [] },
   };
 }

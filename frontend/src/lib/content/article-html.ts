@@ -65,6 +65,9 @@ const toText = (html: string) =>
 
 const toId = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
 
+/** The same, for a text inside a page that has its own headings: the largest here is an h3, and none has an id. */
+export const toArticleHtml = (raw: string): string => sanitizeHtml(raw, { ...allowed, transformTags: { ...allowed.transformTags, h1: "h3", h2: "h3" } });
+
 /** Makes HTML from the admin's editor safe to show, and gives its main headings ids for the contents box to link to. */
 export function prepareArticle(raw: string): ArticleBody {
   const headings: ArticleHeading[] = [];

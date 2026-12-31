@@ -541,8 +541,16 @@ describe('content', () => {
 
     const details = {
       headline: 'Close to Kathmandu', overview: '', highlights: ['Kyanjin Gompa'], maxAltitude: 4984, grade: 'Moderate', startsAndEnds: '', groupSize: '',
-      itineraryIntro: '', itinerary: [{ title: 'Drive', description: '', accommodation: 'Tea house', meals: '', maxAltitude: null }],
+      itineraryIntro: '', itinerary: [
+        { title: 'Drive', description: '', accommodation: 'Tea house', meals: '', maxAltitude: null },
+        { title: 'Trek', description: '', accommodation: '', meals: '', maxAltitude: 4984, route: 'Syabrubesi to Kyanjin', distance: '9 km', duration: '6 hrs', sleepAltitude: 3870 },
+      ],
+      facts: { accommodation: 'Tea houses', meals: '', transport: 'Jeep', guide: '', permits: '', language: 'English' },
+      addOns: { intro: '', packageIds: ['another'] },
       included: [], excluded: [], departuresIntro: '', information: [],
+      knowBefore: [{ title: 'Best Time', text: '<h3>Spring</h3><table><tbody><tr><td><p>Day</p></td></tr></tbody></table>' }],
+      packing: { intro: '<p>Pack light.</p>', categories: [{ title: 'Footwear', items: ['Boots', '<strong>Sandals</strong>'] }] },
+      faqs: [{ title: 'Booking', items: [{ question: 'When should I book?', answer: '<p>Two months ahead.</p>' }] }],
     };
     const stay = { name: '', walk: '', description: '', amenities: [], highlights: [], photos: [] };
     const route = { returnsToStart: true, stops: [{ name: 'Syabrubesi', altitude: 1503, day: 1, x: 10.5, y: 50, label: 'above', stay }] };
@@ -570,6 +578,19 @@ describe('content', () => {
     expect((await open()).details).toEqual({ ...details, included, grade: 'Hard', headline: 'Quiet valley' });
     expect((await patchDetails({ included: ['<strong> </strong>'] })).status).toBe(400);
     expect((await patchDetails({ included: ['a'.repeat(301)] })).status).toBe(400);
+    expect((await patchDetails({ addOns: { intro: '', packageIds: Array.from({ length: 7 }, (_, index) => `p${index}`) } })).status).toBe(400);
+    for (const bad of [{ title: ' ', text: 'Spring' }, { title: 'Best Time', text: '<p></p>' }]) {
+      expect((await patchDetails({ knowBefore: [bad] })).status, JSON.stringify(bad)).toBe(400);
+    }
+    // A category needs a name and something in it.
+    for (const bad of [{ title: '', items: ['Boots'] }, { title: 'Footwear', items: [] }, { title: 'Footwear', items: ['<strong> </strong>'] }]) {
+      expect((await patchDetails({ packing: { intro: '', categories: [bad] } })).status, JSON.stringify(bad)).toBe(400);
+    }
+    // A group needs a name and a question, and a question an answer.
+    const [group] = details.faqs;
+    for (const bad of [{ ...group, title: ' ' }, { ...group, items: [] }, { ...group, items: [{ question: '', answer: 'Yes' }] }, { ...group, items: [{ question: 'Why?', answer: '<p></p>' }] }]) {
+      expect((await patchDetails({ faqs: [bad] })).status, JSON.stringify(bad)).toBe(400);
+    }
     expect((await call('PATCH', '/packages/nope/details', { as: 'manager', body: { grade: '' } })).status).toBe(404);
     await patchDetails(details);
     expect((await put('route', route)).status).toBe(200);

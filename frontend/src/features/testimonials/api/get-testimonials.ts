@@ -2,7 +2,7 @@ import "server-only";
 import { apiGetOr } from "@/lib/api/api-client";
 import { sampleContent } from "@/lib/sample-content";
 import type { Paginated } from "@/types/api.types";
-import { samplePackageReviews, sampleTestimonials, sampleVideos } from "../data/sample-testimonials";
+import { sampleTestimonials, sampleVideos } from "../data/sample-testimonials";
 import { toVideo } from "../lib/to-video";
 import type { ApiTestimonial, Testimonial, VideoTestimonial } from "../types/testimonial.types";
 
@@ -23,7 +23,7 @@ export async function getTestimonials(limit = 100): Promise<Testimonial[]> {
 export async function getPackageReviews(slug: string): Promise<Testimonial[]> {
   const items = toReviews(await getPublished("written", 100, slug));
   if (items.length > 0 || (await getPublished("written", 1)).length > 0) return items;
-  return sampleContent(samplePackageReviews);
+  return sampleContent(sampleTestimonials);
 }
 
 export async function getVideoTestimonials(): Promise<VideoTestimonial[]> {

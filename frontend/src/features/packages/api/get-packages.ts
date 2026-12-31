@@ -6,6 +6,7 @@ import { samplePackages } from "../data/sample-packages";
 import type { MapLocation, Season, TravelPackage } from "../types/package.types";
 
 interface ApiPackage {
+  id: string;
   slug: string;
   name: string;
   imageUrl: string | null;
@@ -32,7 +33,8 @@ export async function getPackages(): Promise<TravelPackage[]> {
     const rest = await Promise.all(Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) => getPage(index + 2)));
     const items = [first, ...rest].flatMap((page) => page.items);
     if (items.length === 0) return sampleContent(samplePackages);
-    return items.map(({ slug, name, imageUrl, price, durationDays, seasons, isFeatured, mapLocation, destination, activity, metaTitle, metaDescription, imageAlt }) => ({
+    return items.map(({ id, slug, name, imageUrl, price, durationDays, seasons, isFeatured, mapLocation, destination, activity, metaTitle, metaDescription, imageAlt }) => ({
+      id,
       slug,
       name,
       image: imageUrl,

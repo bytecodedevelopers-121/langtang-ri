@@ -142,7 +142,7 @@ export function Repeater<T extends { id: string }>({
                 over === index && dragged !== null && dragged !== index && "border-indigo-500 ring-2 ring-indigo-500/30",
               )}
             >
-              <div className={cn("absolute z-1 flex gap-0.5", renderTitle ? "top-3 right-2 max-sm:static max-sm:hidden max-sm:justify-end max-sm:px-2 max-sm:pt-2 max-sm:group-data-open/row:flex" : "top-2 right-2 flex-col-reverse")}>
+              <div className={cn("absolute z-1 flex gap-0.5", renderTitle ? "top-3 right-2 max-sm:static max-sm:hidden max-sm:justify-end max-sm:px-2 max-sm:pt-2 max-sm:[[data-open]>&]:flex" : "top-2 right-2 flex-col-reverse")}>
                 {isSortable && (
                   <div className={cn("flex gap-0.5", !renderTitle && "flex-col")}>
                     <button type="button" onClick={() => move(index, index - 1)} disabled={index === 0} aria-label="Move up" title="Move up" className={cn(rowButton)}>
@@ -190,9 +190,9 @@ export function Repeater<T extends { id: string }>({
                       <GripVertical className="h-4 w-4" />
                     </span>
                   )}
-                  <details open={openRows.includes(index)} onToggle={(event) => setOpen(index, event.currentTarget.open)} className="fold group/fold min-w-0 flex-1">
+                  <details open={openRows.includes(index)} onToggle={(event) => setOpen(index, event.currentTarget.open)} className="fold min-w-0 flex-1">
                     <summary onClick={() => onTitleClick?.(index)} className={cn("flex min-h-14 cursor-pointer list-none items-center gap-2 py-2 pr-3 text-sm sm:pr-36 [&::-webkit-details-marker]:hidden", !isSortable && "pl-2", "max-sm:pl-2")}>
-                      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-open/fold:rotate-90" />
+                      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-gray-400 transition-transform [[open]>summary>&]:rotate-90" />
                       <div className="min-w-0 flex-1">{renderTitle(index)}</div>
                     </summary>
                     <div className={cn("border-t border-gray-100 px-3 pt-4 pb-4", isSortable && "sm:pl-0")}>{renderRow(field, index)}</div>

@@ -10,6 +10,8 @@ import { fromItems, itemsField, toItems } from "@/lib/listItems";
 import { richTextField } from "@/lib/richText";
 import { altitudeField, optionalNumber, type DetailsFormProps } from "./packageForms";
 
+const factField = z.string().trim().max(100, "Use at most 100 characters");
+
 const schema = z.object({
   headline: z.string().trim().max(200),
   overview: richTextField(5000),
@@ -18,7 +20,19 @@ const schema = z.object({
   grade: z.string().trim().max(50),
   startsAndEnds: z.string().trim().max(100),
   groupSize: z.string().trim().max(50),
+  facts: z.object({ accommodation: factField, meals: factField, transport: factField, guide: factField, permits: factField, language: factField }),
 });
+
+/** Longer ones wrap on the website, so they are kept short. */
+const FACTS = [
+  { name: "accommodation", label: "Accommodation", placeholder: "e.g. Hotels and tea houses" },
+  { name: "meals", label: "Meals", placeholder: "e.g. All meals on the trek" },
+  { name: "transport", label: "Transport", placeholder: "e.g. Private vehicle" },
+  { name: "guide", label: "Guide", placeholder: "e.g. Licensed trekking guide" },
+  { name: "permits", label: "Permits", placeholder: "e.g. ACAP and TIMS card" },
+  { name: "language", label: "Language", placeholder: "e.g. English" },
+] as const;
+const NO_FACTS = { accommodation: "", meals: "", transport: "", guide: "", permits: "", language: "" };
 
 type FormValues = z.infer<typeof schema>;
 
@@ -33,6 +47,7 @@ export function PackageOverviewForm({ defaultValues: saved, onSubmit }: DetailsF
       grade: saved?.grade ?? "",
       startsAndEnds: saved?.startsAndEnds ?? "",
       groupSize: saved?.groupSize ?? "",
+      facts: saved?.facts ?? NO_FACTS,
     },
   });
   const { register, control, formState: { errors } } = form;
@@ -46,6 +61,9 @@ export function PackageOverviewForm({ defaultValues: saved, onSubmit }: DetailsF
             <Input id="grade" label="Trip grade" placeholder="e.g. Moderate" error={errors.grade?.message} {...register("grade")} />
             <Input id="startsAndEnds" label="Starts / ends" placeholder="e.g. Kathmandu" error={errors.startsAndEnds?.message} {...register("startsAndEnds")} />
             <Input id="groupSize" label="Group size" placeholder="e.g. 1–10 people" error={errors.groupSize?.message} {...register("groupSize")} />
+            {FACTS.map(({ name, label, placeholder }) => (
+              <Input key={name} id={`facts-${name}`} label={label} placeholder={placeholder} error={errors.facts?.[name]?.message} {...register(`facts.${name}`)} />
+            ))}
           </SidePanel>
         }
       >
