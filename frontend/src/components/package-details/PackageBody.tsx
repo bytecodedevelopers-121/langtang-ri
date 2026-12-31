@@ -1,4 +1,5 @@
 import { CircleCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { RichText, RichTextItem } from "@/components/ui/RichText";
 import { packageSections } from "@/features/packages/lib/package-sections";
 import type { PackageDetails } from "@/features/packages/types/package-details.types";
@@ -13,8 +14,8 @@ import { PackingList } from "./PackingList";
 import { TripMaps } from "./TripMaps";
 import { UsefulInformation } from "./UsefulInformation";
 
-/** The page's main column. Sections with nothing in them are left out. */
-export function PackageBody({ item, details }: { item: TravelPackage; details: PackageDetails }) {
+/** The page's main column. Sections with nothing in them are left out. The children come last. */
+export function PackageBody({ item, details, children }: { item: TravelPackage; details: PackageDetails; children?: ReactNode }) {
   const { headline, overview, highlights, itinerary, glance, included, excluded, departures, tripMaps, information, knowBefore, packing, faqs } = details;
   const shown = new Set(packageSections(details).map(({ id }) => id));
 
@@ -45,6 +46,7 @@ export function PackageBody({ item, details }: { item: TravelPackage; details: P
       {shown.has("know-before") && <KnowBefore topics={knowBefore} />}
       {shown.has("packing") && <PackingList {...packing} />}
       {shown.has("faqs") && <PackageFaqs groups={faqs} />}
+      {children}
     </div>
   );
 }

@@ -20,7 +20,7 @@ import { lowestRate } from "@/features/bookings/lib/quote";
 import { getExchangeRates } from "@/features/exchange-rates/api/get-exchange-rates";
 import { getAddOnPackages, getPackage, getPackageDetails, getRelatedPackages } from "@/features/packages/api/get-package-details";
 import { getPackages } from "@/features/packages/api/get-packages";
-import { packageSections } from "@/features/packages/lib/package-sections";
+import { packageSections, type PackageSection } from "@/features/packages/lib/package-sections";
 import { packageTitle } from "@/features/packages/lib/package-title";
 import type { PackageDetails } from "@/features/packages/types/package-details.types";
 import type { TravelPackage } from "@/features/packages/types/package.types";
@@ -64,7 +64,9 @@ export default async function PackagePage(props: PackagePageProps) {
   const [details, reviews, options, rates] = await Promise.all([getPackageDetails(item), getPackageReviews(item.slug), getBookingOptions(), getExchangeRates()]);
   const addOns = await getAddOnPackages(item, details?.addOns.packageIds ?? []);
   const related = await getRelatedPackages(item, addOns);
-  const sections = details ? packageSections(details) : [];
+  const sections: PackageSection[] = details ? packageSections(details) : [];
+  if (reviews.length > 0) sections.push({ id: "reviews", label: "Reviews" });
+  const reviewsSection = reviews.length > 0 && <TravellerReviews reviews={reviews} tripName={item.name} />;
   const { departures, groupPrices } = details ?? { departures: [], groupPrices: [] };
   const title = packageTitle(item);
   const questions = details?.faqs.flatMap(({ items }) => items) ?? [];
@@ -98,16 +100,13 @@ export default async function PackagePage(props: PackagePageProps) {
         {sections.length > 1 && <SectionNav sections={sections} />}
         <Container className="grid gap-10 pt-10 lg:grid-cols-[minmax(0,866fr)_minmax(0,400fr)] lg:gap-[54px] lg:pt-12">
           <aside aria-label="Book this trip" className="min-w-0 lg:order-2 print:hidden">
-            <StickyColumn>
+            <StickyColumn below={rates.length > 0 && <ExchangeRates rates={rates} from={from} />}>
               <BookingCard item={item} departures={departures} groupPrices={groupPrices} options={options} />
-              {rates.length > 0 && <ExchangeRates rates={rates} from={from} />}
             </StickyColumn>
           </aside>
-          {details && <PackageBody item={item} details={details} />}
+          {details ? <PackageBody item={item} details={details}>{reviewsSection}</PackageBody> : reviewsSection}
         </Container>
       </div>
-
-      {reviews.length > 0 && <TravellerReviews reviews={reviews} tripName={item.name} />}
 
       {details && addOns.length > 0 && <AddOnTrips intro={details.addOns.intro} packages={addOns} />}
 

@@ -1,7 +1,7 @@
 import type { PackageDetails } from "../types/package-details.types";
 
 export interface PackageSection {
-  id: "overview" | "itinerary" | "at-a-glance" | "trip-map" | "cost" | "dates" | "useful-info" | "know-before" | "packing" | "faqs";
+  id: "overview" | "itinerary" | "at-a-glance" | "trip-map" | "cost" | "dates" | "useful-info" | "know-before" | "packing" | "faqs" | "reviews";
   label: string;
 }
 

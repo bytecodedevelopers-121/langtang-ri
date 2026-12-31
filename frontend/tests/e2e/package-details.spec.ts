@@ -120,6 +120,8 @@ test("shows the reviews in a carousel above the related packages, with a link to
   const current = reviews.getByRole("listitem");
   await expect(current).toHaveCount(1);
   await expect(current).toContainText("Angelina Rose");
+  // The others are out of sight, not cut off at the edge of the column.
+  await expect(reviews.locator("li").filter({ visible: true })).toHaveCount(1);
   await reviews.getByRole("button", { name: "Show the review by Andrew Simon" }).click();
   await expect(current).toContainText("Andrew Simon");
   await page.keyboard.press("ArrowLeft");
@@ -134,8 +136,8 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/packages/everest-panorama");
     const links = page.getByRole("navigation", { name: "On this page" });
-    await expect(links.getByRole("link")).toHaveText(["Overview", "Itinerary", "At a Glance", "Trip Map", "Cost Details", "Dates & Price", "Useful Info", "Know Before You Go", "Packing List", "FAQs"]);
-    for (const [label, id] of [["FAQs", "faqs"], ["Packing List", "packing"], ["Know Before You Go", "know-before"], ["Useful Info", "useful-info"], ["Trip Map", "trip-map"], ["Cost Details", "cost"], ["Dates & Price", "dates"], ["At a Glance", "at-a-glance"], ["Itinerary", "itinerary"], ["Overview", "overview"]] as const) {
+    await expect(links.getByRole("link")).toHaveText(["Overview", "Itinerary", "At a Glance", "Trip Map", "Cost Details", "Dates & Price", "Useful Info", "Know Before You Go", "Packing List", "FAQs", "Reviews"]);
+    for (const [label, id] of [["Reviews", "reviews"], ["FAQs", "faqs"], ["Packing List", "packing"], ["Know Before You Go", "know-before"], ["Useful Info", "useful-info"], ["Trip Map", "trip-map"], ["Cost Details", "cost"], ["Dates & Price", "dates"], ["At a Glance", "at-a-glance"], ["Itinerary", "itinerary"], ["Overview", "overview"]] as const) {
       const link = links.getByRole("link", { name: label });
       await link.click();
       await expect(link).toHaveAttribute("aria-current", "location");
@@ -170,11 +172,13 @@ for (const [width, height] of [[1280, 650], [1366, 720], [1440, 900], [1920, 108
     await page.setViewportSize({ width, height });
     await page.goto("/packages/everest-panorama");
     const links = page.getByRole("navigation", { name: "On this page" });
-    await links.getByRole("link", { name: "Cost Details" }).click();
-    await expect.poll(async () => (await page.locator("#cost").boundingBox())!.y).toBeLessThan(120);
-    const [bar, card] = [(await links.boundingBox())!, (await page.locator("#book").boundingBox())!];
-    expect(card.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-    expect(card.y + card.height).toBeLessThanOrEqual(height);
+    for (const [label, id] of [["Cost Details", "cost"], ["FAQs", "faqs"], ["Reviews", "reviews"]] as const) {
+      await links.getByRole("link", { name: label }).click();
+      await expect.poll(async () => (await page.locator(`#${id}`).boundingBox())!.y).toBeLessThan(120);
+      const [bar, card] = [(await links.boundingBox())!, (await page.locator("#book").boundingBox())!];
+      expect(card.y, label).toBeGreaterThanOrEqual(bar.y + bar.height);
+      expect(card.y + card.height, label).toBeLessThanOrEqual(height);
+    }
   });
 }
 
