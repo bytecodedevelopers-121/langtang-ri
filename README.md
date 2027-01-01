@@ -18,8 +18,7 @@ cd backend
 cp .env.example .env            # then fill in the JWT secrets and SEED_ADMIN_PASSWORD
 npm install
 npx prisma migrate deploy
-npm run db:seed                 # creates the first super admin, menus, destinations and activities
-npm run db:seed:packages        # optional: six complete sample packages, for development
+npm run db:seed                 # creates the first super admin, menus, destinations, activities and six sample packages
 npm run dev                     # http://localhost:5000
 
 cd ../admin
@@ -31,6 +30,18 @@ cd ../frontend
 cp .env.example .env.local      # REVALIDATION_SECRET must match backend/.env
 npm install
 npm run dev                     # http://localhost:3000
+```
+
+`db:seed` adds the sample packages (Ghorepani Poon Hill and five others) only while there are no packages; `npm run db:seed:packages` adds
+the missing ones at any time. With `NODE_ENV=production` both skip them unless `SEED_SAMPLE_PACKAGES=true`, which is for a test site only and needs
+`API_PUBLIC_URL`. The photos are copied from `frontend/public/images` into `backend/uploads`, so run the seed where the API keeps its uploads.
+
+The first 24 migrations were merged into `20270101130000_baseline`. A database made before that keeps its data, but needs this once, in `backend`,
+after `git pull` and with all 24 applied:
+
+```bash
+echo 'DELETE FROM "_prisma_migrations";' | npx prisma db execute --stdin
+npx prisma migrate resolve --applied 20270101130000_baseline
 ```
 
 ## Checks

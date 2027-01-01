@@ -1,8 +1,7 @@
 import 'dotenv/config';
 import fs from 'fs/promises';
 import path from 'path';
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
+import prisma from './client';
 import { FilesService } from '../src/modules/files/files.service';
 import { MediaRepository } from '../src/modules/media/media.repository';
 import { MediaService } from '../src/modules/media/media.service';
@@ -10,11 +9,11 @@ import { CreatePackageDto, EMPTY_PACKAGE_DETAILS, PackageDeparturesDto, PackageD
 import { slugify } from '../src/lib/slugify';
 import { SAMPLE_PACKAGES, type SamplePackage } from './package-samples';
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 const media = new MediaService(new MediaRepository(prisma), new FilesService());
 
 const PHOTOS = path.resolve(__dirname, '../../frontend/public/images');
-const FILE_BASE_URL = `http://localhost:${process.env.PORT || 5000}`;
+/** Saved in each package, so it must be the address that visitors reach the API at. */
+const FILE_BASE_URL = (process.env.API_PUBLIC_URL?.trim() || `http://localhost:${process.env.PORT || 5000}`).replace(/\/+$/, '');
 const DAY_MS = 86_400_000;
 /** Nobody can join a trip that starts tomorrow. */
 const NOTICE_DAYS = 14;
@@ -94,9 +93,13 @@ async function seedPackage(sample: SamplePackage, sortOrder: number) {
   console.log(`✅ ${basics.name}`);
 }
 
-async function main() {
+/** Adds the sample packages that are missing. */
+export async function seedSamplePackages() {
   // The prices, dates and places left are examples, and must not be offered to real customers.
-  if (process.env.NODE_ENV === 'production') throw new Error('These are sample packages. They are only for development.');
+  if (process.env.NODE_ENV === 'production') {
+    if (process.env.SEED_SAMPLE_PACKAGES !== 'true') return console.log('⏭️  No sample packages in production. For a test site, set SEED_SAMPLE_PACKAGES=true');
+    if (!process.env.API_PUBLIC_URL?.trim()) throw new Error('Set API_PUBLIC_URL, or the photos of the sample packages will point to localhost');
+  }
 
   const { _max } = await prisma.package.aggregate({ _max: { sortOrder: true } });
   let sortOrder = _max.sortOrder ?? 0;
@@ -105,9 +108,12 @@ async function main() {
   if (process.env.REVALIDATION_SECRET) await prisma.cacheRefresh.create({ data: { tags: ['packages'], paths: [] } });
 }
 
-main()
-  .catch((error) => {
-    console.error('❌ Seed failed:', error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
+// `npm run db:seed:packages`. The main seed calls the function above instead.
+if (require.main === module) {
+  seedSamplePackages()
+    .catch((error) => {
+      console.error('❌ Seed failed:', error);
+      process.exitCode = 1;
+    })
+    .finally(() => prisma.$disconnect());
+}

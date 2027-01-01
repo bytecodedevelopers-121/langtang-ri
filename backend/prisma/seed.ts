@@ -1,9 +1,7 @@
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcrypt';
-
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+import prisma from './client';
+import { seedSamplePackages } from './seed-packages';
 
 // subject -> actions. The permission name is `action:subject`, e.g. "create:user".
 // Add a line here for every new module.
@@ -124,11 +122,18 @@ async function seedActivities() {
   console.log('✅ Activities');
 }
 
+// Ghorepani Poon Hill and five others. `npm run db:seed:packages` adds them next to existing packages.
+async function seedPackages() {
+  if ((await prisma.package.count()) > 0) return;
+  await seedSamplePackages();
+}
+
 async function main() {
   await seedSuperAdmin(await seedPermissions());
   await seedLookups();
   await seedDestinations();
   await seedActivities();
+  await seedPackages();
 }
 
 main()
