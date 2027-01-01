@@ -29,6 +29,7 @@ model User {
   recordedPayments BookingPayment[]
   editedPages      SitePage[]         @relation("SitePageEditor")
   editedOptions    BookingOptions[]
+  coupons          Coupon[]
   publishedPages   SitePage[]         @relation("SitePagePublisher")
   pageRevisions    SitePageRevision[]
 
@@ -639,6 +640,8 @@ model Package {
   route       Json?
   /// [{ minPeople, maxPeople, price, offerPrice }], smallest group first. Empty: everyone pays `price`.
   groupPrices Json  @default("[]")
+  /// Paid add-ons: [{ id, name, description, price, chargeBy, peoplePerRoom, maxQuantity }]. Their shape is PackageExtrasDto.
+  extras      Json  @default("[]")
   /// [{ title, imageUrl, description }]
   tripMaps    Json  @default("[]")
 
@@ -648,6 +651,9 @@ model Package {
   mapLatitude  Float?
   mapLongitude Float?
 
+  /// The place whose weather belongs to this trip. Its shape is PackageWeatherDto.
+  weather Json?
+
   /// For search engines. Empty: the website uses the name and the start of the overview.
   metaTitle       String?
   metaDescription String?
@@ -656,6 +662,7 @@ model Package {
 
   departures   PackageDeparture[]
   bookings     Booking[]
+  coupons      Coupon[]
   testimonials Testimonial[]
 
   destinationId String
@@ -709,6 +716,51 @@ enum PaymentMethod {
   OTHER
 }
 
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
+/// A code that takes something off a booking. The database checks the numbers too (see the migration).
+model Coupon {
+  id                 String     @id @default(cuid())
+  /// In capitals.
+  code               String     @unique
+  /// For staff only, e.g. "Spring newsletter".
+  name               String
+  type               CouponType
+  /// A percentage, or US dollars off the whole booking.
+  value              Decimal    @db.Decimal(10, 2)
+  /// The most that a percentage can take off, in US dollars.
+  maxDiscount        Decimal?   @db.Decimal(10, 2)
+  /// What the trip and its add-ons must cost before the discount.
+  minSubtotal        Decimal    @default(0) @db.Decimal(10, 2)
+  /// Both days included, in Nepal.
+  startsOn           DateTime?  @db.Date
+  endsOn             DateTime?  @db.Date
+  /// Null for no limit.
+  maxUses            Int?
+  /// For each email address.
+  maxUsesPerCustomer Int?
+  /// Always the number of bookings with `holdsCoupon`.
+  usedCount          Int        @default(0)
+  /// Otherwise only for `packages`. Kept apart, so that deleting its last package doesn't open it to every trip.
+  allPackages        Boolean    @default(true)
+  packages           Package[]
+  isActive           Boolean    @default(true)
+  bookings           Booking[]
+
+  version     Int      @default(1) // goes up with every change by staff, but not when it is used
+  createdAt   DateTime @default(now())
+  /// The last change by staff.
+  editedAt    DateTime @default(now())
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("coupons")
+}
+
 /// A booking made on the website. Names and prices are copied in, so later edits to the package don't change it.
 /// What a booking can include and cost. One row, made by the first save; until then the API uses its own defaults.
 model BookingOptions {
@@ -719,12 +771,8 @@ model BookingOptions {
   /// Percentages a traveller can choose from, lowest first. Paying in full is always possible.
   deposits       Int[]
   cardFeePercent Decimal  @db.Decimal(4, 2)
-  /// [{ id, name, description, price, perPerson }]
-  addOns         Json
-  /// [{ minTravelers, percent }], smallest group first
-  groupDiscounts Json
-  /// [{ code, percent }]
-  promoCodes     Json
+  /// Not used any more: see Coupon. Kept for one release, so that the version before it still runs on this database.
+  promoCodes     Json     @default("[]")
   version        Int      @default(1) // goes up with every save, so that two people can't overwrite each other
   updatedAt      DateTime @updatedAt
   updatedById    String?
@@ -746,13 +794,20 @@ model Booking {
   durationDays Int
   startDate    DateTime @db.Date
   travelers    Int
-  /// [{ id, name, price, perPerson }]
+  /// [{ id, name, price, chargeBy, quantity }]. Older ones have `perPerson` instead of the last two.
   addOns       Json
+  /// The code as it was typed in, kept even if it came from before there were coupons.
   promoCode    String?
+  couponId     String?
+  coupon       Coupon?  @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  /// Whether this booking is counted in the coupon's `usedCount`: until it is cancelled.
+  holdsCoupon  Boolean  @default(false)
 
-  /// All in US dollars. The rate is per person, after any group discount.
+  /// All in US dollars. The rate is per person, for the size of the group.
   rate           Decimal              @db.Decimal(10, 2)
   total          Decimal              @db.Decimal(10, 2)
+  /// What the coupon took off. Already taken off `total`.
+  discount       Decimal              @default(0) @db.Decimal(10, 2)
   paymentChoice  BookingPaymentChoice
   /// The percentage chosen, for a deposit. Bookings from before travellers could choose have none.
   depositPercent Int?
@@ -784,6 +839,7 @@ model Booking {
   updatedAt DateTime @updatedAt
 
   @@index([packageId])
+  @@index([couponId])
   @@index([status])
   @@index([createdAt])
   @@map("bookings")

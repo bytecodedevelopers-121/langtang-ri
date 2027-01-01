@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { defaultBookingOptions } from './booking-options.defaults';
 import type { BookingOptionsRepository } from './booking-options.repository';
 import type { SaveBookingOptionsDtoType } from './dto';
-import type { AddOn, BookingOptionsData, GroupDiscount, PromoCode } from './types';
+import type { BookingOptionsData } from './types';
+import type { CouponService } from '../coupon/coupon.service';
 import { ApiError } from '../../common/exceptions/api-error';
 import { revalidateFrontendTags } from '../../lib/revalidate-frontend';
 
@@ -13,15 +13,15 @@ const toData = (row: Row): BookingOptionsData => ({
   maxTravelers: row.maxTravelers,
   deposits: row.deposits,
   cardFeePercent: row.cardFeePercent.toNumber(),
-  addOns: row.addOns as unknown as AddOn[],
-  groupDiscounts: row.groupDiscounts as unknown as GroupDiscount[],
-  promoCodes: row.promoCodes as unknown as PromoCode[],
 });
 
 const nameOf = (person: Row['updatedBy']) => person && ([person.firstName, person.lastName].filter(Boolean).join(' ') || person.email);
 
 export class BookingOptionsService {
-  constructor(private repository: BookingOptionsRepository) {}
+  constructor(
+    private repository: BookingOptionsRepository,
+    private coupons: CouponService,
+  ) {}
 
   /** What every booking is checked against. */
   async current(): Promise<BookingOptionsData> {
@@ -31,14 +31,8 @@ export class BookingOptionsService {
 
   /** For the website. Says whether there are promo codes, but never what they are. */
   async findPublic() {
-    const { promoCodes, ...options } = await this.current();
-    return { ...options, hasPromoCodes: promoCodes.length > 0 };
-  }
-
-  async checkPromoCode(code: string): Promise<PromoCode> {
-    const promo = (await this.current()).promoCodes.find((item) => item.code === code.toUpperCase());
-    if (!promo) throw new ApiError(404, 'That code isn’t valid.');
-    return promo;
+    const [options, hasPromoCodes] = await Promise.all([this.current(), this.coupons.hasAny()]);
+    return { ...options, hasPromoCodes };
   }
 
   async findForEditing() {
@@ -51,14 +45,10 @@ export class BookingOptionsService {
     };
   }
 
-  async save({ version, addOns, deposits, groupDiscounts, ...rest }: SaveBookingOptionsDtoType, userId: string) {
-    // An id is only kept if it is already in use, so each add-on has its own.
-    const unused = new Set((await this.current()).addOns.map(({ id }) => id));
+  async save({ version, deposits, ...rest }: SaveBookingOptionsDtoType, userId: string) {
     const options: BookingOptionsData = {
       ...rest,
       deposits: [...deposits].sort((a, b) => a - b),
-      groupDiscounts: [...groupDiscounts].sort((a, b) => a.minTravelers - b.minTravelers),
-      addOns: addOns.map(({ id, ...addOn }) => ({ ...addOn, id: id && unused.delete(id) ? id : randomUUID() })),
     };
     if (!(await this.repository.save(version, options, userId))) {
       throw new ApiError(409, 'Someone else has changed the booking options since you opened them. Reload the page to see their changes.');

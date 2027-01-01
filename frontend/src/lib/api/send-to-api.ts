@@ -1,7 +1,7 @@
 import type { ApiEnvelope } from "@/types/api.types";
 
 /** Without a `status` there was no answer, so it may have been saved all the same. */
-export type SendResult<T> = { data: T } | { error: string; status?: number };
+export type SendResult<T> = { data: T } | { error: string; status?: number; errors?: ApiEnvelope<T>["errors"] };
 
 interface SendOptions {
   /** Shown when the API gives no reason that a visitor would understand. */
@@ -21,9 +21,9 @@ export async function sendToApi<T>(path: string, body: object, { failed, explain
       body: isForm ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    const { data, message } = (await response.json()) as ApiEnvelope<T>;
+    const { data, message, errors } = (await response.json()) as ApiEnvelope<T>;
     if (response.ok) return { data: data as T };
-    return { error: explained.includes(response.status) ? message : failed, status: response.status };
+    return { error: explained.includes(response.status) ? message : failed, status: response.status, errors };
   } catch {
     return { error: failed };
   }

@@ -9,12 +9,13 @@ import { createBooking, newSubmissionId } from "@/features/bookings/api/create-b
 import type { Country } from "@/features/bookings/data/countries";
 import { groupPricesOn, priceOn, quote } from "@/features/bookings/lib/quote";
 import type { BookingOptions, PaymentChoice, PromoCode } from "@/features/bookings/types/booking.types";
-import type { GroupPrice, PackageDeparture } from "@/features/packages/types/package-details.types";
+import type { GroupPrice, PackageDeparture, PackageExtra } from "@/features/packages/types/package-details.types";
 import type { TravelPackage } from "@/features/packages/types/package.types";
 import { AddOnsStep } from "./AddOnsStep";
 import { BookingSaved } from "./BookingSaved";
 import { BookingSummary } from "./BookingSummary";
 import { PaymentStep } from "./PaymentStep";
+import { PromoCodeField } from "./PromoCodeField";
 import { TravelerStep } from "./TravelerStep";
 import { TripStep } from "./TripStep";
 
@@ -25,6 +26,8 @@ interface BookingFormProps {
   chosen?: { departure: string | null; isPrivate: boolean; date: string; travelers?: number };
   groupPrices: GroupPrice[];
   departures: PackageDeparture[];
+  /** The package's paid add-ons. */
+  extras: PackageExtra[];
   options: BookingOptions;
   countries: Country[];
   /** Shown under the price summary. */
@@ -54,7 +57,7 @@ function BookingFromAddress(props: BookingFormProps) {
   return <BookingFields {...props} chosen={chosen} />;
 }
 
-function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupPrices, options, countries, children }: BookingFormProps) {
+function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupPrices, extras, options, countries, children }: BookingFormProps) {
   const router = useRouter();
   const open = departures.filter(({ spotsLeft }) => spotsLeft > 0);
   const [wantsPrivate, setWantsPrivate] = useState(chosen?.isPrivate ?? false);
@@ -64,12 +67,14 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
   const [addOnIds, setAddOnIds] = useState<string[]>([]);
   const [payment, setPayment] = useState<PaymentChoice>(options.deposits[0] ?? null);
   const [promo, setPromo] = useState<PromoCode | null>(null);
+  const [promoProblem, setPromoProblem] = useState("");
+  const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
   /** Sent again unchanged, it is the same booking: the first may have been saved although its answer got lost. */
   const submission = useRef({ content: "", id: "" });
-  const hasAddOns = options.addOns.length > 0;
+  const hasAddOns = extras.length > 0;
 
   const isPrivate = wantsPrivate || open.length === 0;
   const departure = isPrivate ? undefined : open.find(({ startDate }) => startDate === departureDate);
@@ -81,12 +86,12 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
   const pricedDates = departure ? [departure] : [];
   const price = priceOn(date, item.price, pricedDates);
   const groupPrices = groupPricesOn(date, allGroupPrices, pricedDates);
-  const totals = quote({ price, groupPrices, travelers, addOnIds, promoPercent: promo?.percent ?? 0, payment, options });
+  const totals = quote({ price, groupPrices, travelers, extras, addOnIds, promo, payment, options });
 
   const toggleAddOn = (id: string) => setAddOnIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
 
   const submit = async (form: FormData) => {
-    if (isSending) return false;
+    if (isSending || isCheckingPromo) return false;
     const text = (name: string) => String(form.get(name) ?? "").trim();
 
     setIsSending(true);
@@ -97,7 +102,8 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
       startDate: date,
       travelers,
       addOnIds,
-      promoCode: promo?.code ?? null,
+      // One that takes nothing off, because the booking is too small, isn't used.
+      promoCode: promo && totals.promoDiscount > 0 ? promo.code : null,
       depositPercent: payment,
       total: totals.total,
       fullName: text("fullName"),
@@ -113,6 +119,13 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
     const result = await createBooking({ ...booking, submissionId: submission.current.id, captchaToken: captchaToken(form) });
     setIsSending(false);
     if ("error" in result) {
+      if (result.promoProblem) {
+        // Sent again as it was, it would be refused again. The traveler first gets to see the price without it.
+        setPromo(null);
+        setPromoProblem(result.promoProblem);
+        setError(`${result.promoProblem} We’ve taken it off your booking. Check the new total, then place your booking again.`);
+        return;
+      }
       setError(result.error);
       // The seats or the price have changed: show the latest. What was typed stays. After any other error the booking may have been
       // saved, and showing its own seats as gone would stop the traveler from trying again.
@@ -136,9 +149,11 @@ function BookingFields({ item, facts, chosen, departures, groupPrices: allGroupP
           maxTravelers={maxTravelers}
           onTravelers={setTravelers}
         />
-        {hasAddOns && <AddOnsStep addOns={options.addOns} selected={addOnIds} onToggle={toggleAddOn} />}
+        {hasAddOns && <AddOnsStep extras={extras} travelers={travelers} selected={addOnIds} onToggle={toggleAddOn} />}
         <TravelerStep number={hasAddOns ? 3 : 2} countries={countries} />
-        <PaymentStep number={hasAddOns ? 4 : 3} options={options} payment={payment} onPayment={setPayment} promo={promo} onPromo={setPromo} dueNow={totals.dueNow} isSending={isSending} />
+        <PaymentStep number={hasAddOns ? 4 : 3} options={options} payment={payment} onPayment={setPayment} dueNow={totals.dueNow} isSending={isSending} isChecking={isCheckingPromo}>
+          {options.hasPromoCodes && <PromoCodeField packageSlug={item.slug} promo={promo} promoDiscount={totals.promoDiscount} onPromo={setPromo} problem={promoProblem} onProblem={setPromoProblem} isChecking={isCheckingPromo} onChecking={setIsCheckingPromo} isSending={isSending} />}
+        </PaymentStep>
         <p role="alert" className="text-center text-body">
           {error && <strong className="block rounded-xl border border-amber bg-[#fdf8f2] p-4">{error}</strong>}
         </p>

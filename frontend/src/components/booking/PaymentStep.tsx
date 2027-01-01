@@ -1,14 +1,12 @@
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { routes } from "@/config/routes";
-import { checkPromoCode } from "@/features/bookings/api/check-promo-code";
-import type { BookingOptions, PaymentChoice, PromoCode } from "@/features/bookings/types/booking.types";
+import type { BookingOptions, PaymentChoice } from "@/features/bookings/types/booking.types";
 import { formatUsd } from "@/lib/format";
 import { BookingStep } from "./BookingStep";
 import { Captcha } from "@/components/forms/Captcha";
 import { FieldProblem } from "@/components/forms/FieldProblem";
-import { TextInput } from "@/components/forms/fields";
 import { useProblemProps } from "@/components/forms/form-state";
 
 interface PaymentStepProps {
@@ -16,30 +14,17 @@ interface PaymentStepProps {
   options: BookingOptions;
   payment: PaymentChoice;
   onPayment: (payment: PaymentChoice) => void;
-  promo: PromoCode | null;
-  onPromo: (promo: PromoCode | null) => void;
   dueNow: number;
   isSending: boolean;
+  /** A code is being checked, so the price may still change. */
+  isChecking: boolean;
+  /** Between the ways to pay and the terms. */
+  children: ReactNode;
 }
 
-export function PaymentStep({ number, options, payment, onPayment, promo, onPromo, dueNow, isSending }: PaymentStepProps) {
-  const [code, setCode] = useState("");
-  const [isChecking, setIsChecking] = useState(false);
-  const [problem, setProblem] = useState("");
+export function PaymentStep({ number, options, payment, onPayment, dueNow, isSending, isChecking, children }: PaymentStepProps) {
   const { deposits } = options;
   const termsProblem = useProblemProps("terms");
-
-  const applyCode = async () => {
-    if (isChecking) return;
-    onPromo(null);
-    setProblem("");
-    if (!code.trim()) return;
-    setIsChecking(true);
-    const result = await checkPromoCode(code.trim());
-    setIsChecking(false);
-    if ("error" in result) setProblem(result.error);
-    else onPromo(result.data);
-  };
 
   const choices = [
     ...deposits.map((percent) => ({
@@ -67,32 +52,7 @@ export function PaymentStep({ number, options, payment, onPayment, promo, onProm
         ))}
       </fieldset>
 
-      {options.hasPromoCodes && <div className="mt-7 border-b border-line pb-6">
-        <label htmlFor="promo" className="mb-2 block text-sm font-bold text-ink">Have a Promo or Coupon Code?</label>
-        <div className="flex flex-wrap gap-2">
-          <TextInput
-            id="promo"
-            value={code}
-            maxLength={40}
-            autoComplete="off"
-            placeholder="Enter your code"
-            aria-describedby="promo-result"
-            onChange={(event) => setCode(event.target.value)}
-            onKeyDown={(event) => {
-              // Enter applies the code instead of sending the whole form.
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              void applyCode();
-            }}
-            className="min-w-0 flex-1 basis-40 uppercase placeholder:normal-case"
-          />
-          <button type="button" onClick={applyCode} disabled={isChecking || isSending} className="disabled:opacity-60 h-[50px] rounded-full border border-amber bg-[#fff0de] px-6 text-sm font-bold text-[#b45309] hover:bg-amber hover:text-white">{isChecking ? "Checking…" : "Apply Code"}</button>
-        </div>
-        <p id="promo-result" role="status" className="text-sm">
-          {promo && <span className="mt-2 block text-[#2e7d32]">{promo.percent}% discount applied.</span>}
-          {problem && <span className="mt-2 block text-brand">{problem}</span>}
-        </p>
-      </div>}
+      {children}
 
       <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-[18px]">
         <input type="checkbox" name="terms" required {...termsProblem} className="mt-0.5 size-4 shrink-0 accent-brand" />

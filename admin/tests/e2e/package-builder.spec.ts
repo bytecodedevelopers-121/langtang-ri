@@ -16,6 +16,7 @@ const item = {
   route: { returnsToStart: false, stops: [stop("Syabrubesi", 1, 1460, 20), stop("Lama Hotel", 2, 2380, 60)] },
   departures: [departure("1", "2020-05-01", 5), departure("2", "2099-04-10", 8, 4), departure("3", "2099-05-10", 1, 11, 2), departure("4", "2099-06-10", 0, 12)],
   groupPrices: [{ minPeople: 1, maxPeople: 4, price: 640, offerPrice: null }], tripMaps: [],
+  extras: [{ id: "porter", name: "Private porter", description: "Up to 20 kg", price: 180, chargeBy: "FLAT", peoplePerRoom: 2, maxQuantity: null }],
 };
 
 async function open(page: Page, tab: string, details: object = {}, packages: object[] = []) {
@@ -73,8 +74,8 @@ test("a stop is dragged on the map, and opens in the list", async ({ page }) => 
   expect(second!.y).toBeCloseTo(25, 0);
 });
 
-test("departures show their places, and several are added at once", async ({ page }) => {
-  const { saves, save } = await open(page, "departures");
+test("departures show their places, and every change is saved at once", async ({ page }) => {
+  const { saves } = await open(page, "departures");
   const rows = page.getByRole("row");
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(1)).toContainText("4 of 12 booked");
@@ -93,7 +94,9 @@ test("departures show their places, and several are added at once", async ({ pag
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Edit 10 Jun 2099" }).click();
   await page.getByLabel("Places left").fill("3");
+  expect(saves).toHaveLength(0);
   await page.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => saves.length).toBe(1);
 
   await page.getByRole("button", { name: "Add departure" }).click();
   const dialog = page.getByRole("dialog");
@@ -104,12 +107,26 @@ test("departures show their places, and several are added at once", async ({ pag
   await dialog.getByLabel("Days between them").fill("10");
   await dialog.getByLabel("How many more").fill("2");
   await dialog.getByRole("button", { name: "Add 3 departures" }).click();
-  expect(saves).toHaveLength(0);
-  await save("Save Departures");
-  await expect.poll(() => saves.length).toBe(1);
-  expect((saves[0]!.departures as { startDate: string; spotsLeft: number }[]).map(({ startDate, spotsLeft }) => `${startDate} ${spotsLeft}`)).toEqual([
-    "2020-05-01 5", "2099-04-10 8", "2099-05-10 1", "2099-06-10 3", "2099-05-03 10", "2099-05-13 10", "2099-05-23 10",
-  ]);
+  await expect.poll(() => saves.length).toBe(2);
+  const sent = (index: number) => (saves[index]!.departures as { startDate: string; spotsLeft: number }[]).map(({ startDate, spotsLeft }) => `${startDate} ${spotsLeft}`);
+  expect(sent(0)).toEqual(["2020-05-01 5", "2099-04-10 8", "2099-05-10 1", "2099-06-10 3"]);
+  expect(sent(1)).toEqual([...sent(0), "2099-05-03 10", "2099-05-13 10", "2099-05-23 10"]);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove 03 May 2099" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect.poll(() => saves.length).toBe(3);
+  expect(sent(2)).toEqual([...sent(0), "2099-05-13 10", "2099-05-23 10"]);
+});
+
+test("a departure that could not be saved stays in the list as unsaved", async ({ page }) => {
+  await open(page, "departures");
+  await page.route(/\/api\/packages\/p1\/departures/, (route) => route.fulfill({ status: 500, json: { success: false, message: "Server error" } }));
+  await page.getByRole("button", { name: "Add departure" }).click();
+  await page.getByLabel("Start date").fill("2099-07-01");
+  await page.getByRole("dialog").getByRole("button", { name: "Add departure" }).click();
+  await expect(page.getByText("You have unsaved changes")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "01 Jul 2099" })).toBeVisible();
 });
 
 test("questions are written in groups, and an unfinished one is opened", async ({ page }) => {
@@ -202,17 +219,69 @@ test("a day has its distance and time, and the overview more facts", async ({ pa
   await page.locator("#facts-guide").fill("Licensed guide");
   await save("Save Overview");
   await expect.poll(() => saves.length).toBe(2);
-  expect(saves[1]).toMatchObject({ facts: { accommodation: "", meals: "", transport: "", guide: "Licensed guide", permits: "", language: "" } });
+  expect(saves[1]).toMatchObject({ facts: { accommodation: "", meals: "", transport: "", guide: "Licensed guide", permits: "", language: "" }, moreFacts: [] });
+
+  // Facts with a name of their own.
+  await page.getByRole("button", { name: "+ Add Fact" }).click();
+  await page.locator("#more-facts-0-label").fill("Wi-Fi");
+  await save("Save Overview");
+  await expect(page.getByText("Enter a value")).toBeVisible();
+  expect(saves).toHaveLength(2);
+  await page.locator("#more-facts-0-value").fill("In most lodges");
+  await page.getByRole("button", { name: "+ Add Fact" }).click();
+  await page.locator("#more-facts-1-label").fill("Walking per day");
+  await page.locator("#more-facts-1-value").fill("5–6 hours");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/more-facts.png` });
+  await save("Save Overview");
+  await expect.poll(() => saves.length).toBe(3);
+  expect(saves[2]).toMatchObject({ moreFacts: [{ label: "Wi-Fi", value: "In most lodges" }, { label: "Walking per day", value: "5–6 hours" }] });
 });
 
 test("add-on trips are chosen from the other packages", async ({ page }) => {
   const others = [{ ...item, id: "p2", name: "Chitwan Safari" }, { ...item, id: "p3", name: "Lumbini Tour", isActive: false }];
-  const { saves, save } = await open(page, "addons", { addOns: { intro: "", packageIds: ["p3", "deleted"] } }, [item, ...others]);
+  const { saves, save } = await open(page, "addons", { addOns: { intro: "", packageIds: ["p3", "deleted"], descriptions: { p3: "Where the Buddha was born" } } }, [item, ...others]);
   await expect(page.getByRole("button", { name: "Remove Lumbini Tour (draft)" })).toBeVisible();
   const list = page.getByRole("combobox").filter({ hasText: "Add a trip…" });
   await expect(list.getByRole("option")).toHaveText(["Add a trip…", "Chitwan Safari"]);
+  await expect(page.getByLabel("Lumbini Tour (draft)", { exact: true })).toHaveValue("Where the Buddha was born");
+  await expect(page.getByText("You have unsaved changes")).toHaveCount(0);
   await list.selectOption("Chitwan Safari");
+  await expect(page.getByLabel("Chitwan Safari", { exact: true })).toHaveValue("");
   await save("Save Add-On Trips");
   await expect.poll(() => saves.length).toBe(1);
-  expect(saves[0]).toEqual({ addOns: { intro: "", packageIds: ["p3", "p2"] } });
+  expect(saves[0]).toEqual({ addOns: { intro: "", packageIds: ["p3", "p2"], descriptions: { p3: "Where the Buddha was born" } } });
+  await page.getByLabel("Chitwan Safari", { exact: true }).fill("Rhinos by jeep");
+  await page.getByRole("button", { name: "Remove Lumbini Tour (draft)" }).click();
+  await save("Save Add-On Trips");
+  await expect.poll(() => saves.length).toBe(2);
+  expect(saves[1]).toEqual({ addOns: { intro: "", packageIds: ["p2"], descriptions: { p2: "Rhinos by jeep" } } });
+});
+
+test("paid add-ons belong to the package, and are charged per traveller, per room or once", async ({ page }) => {
+  const { saves, save } = await open(page, "extras");
+  const rows = page.locator("[data-row]:visible");
+  await expect(rows).toHaveText(/Private porter.*\$180\.00/);
+  await page.getByRole("button", { name: "+ Add Add-on" }).click();
+  await page.locator("#extra-1-name").fill("private PORTER");
+  await page.locator("#extra-1-price").fill("60.5");
+  await expect(page.locator("#extra-1-people")).toHaveCount(0);
+  await page.locator("#extra-1-charge").selectOption("For each room");
+  // A mistake in a box that goes away again is forgotten.
+  await page.locator("#extra-1-people").fill("0");
+  await page.locator("#extra-1-charge").selectOption("Once per booking");
+  await page.locator("#extra-1-charge").selectOption("For each room");
+  await expect(page.locator("#extra-1-people")).toHaveValue("2");
+  await page.locator("#extra-1-people").fill("3");
+  await page.locator("#extra-1-max").fill("4");
+  await save("Save Paid Add-Ons");
+  await expect(page.getByText("This add-on is already in the list")).toBeVisible();
+  expect(saves).toHaveLength(0);
+  await page.locator("#extra-1-name").fill("Extra night");
+  await expect(rows.nth(1)).toContainText("$60.50 / room");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/extras-admin.png` });
+  await save("Save Paid Add-Ons");
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0]).toEqual({
+    extras: [item.extras[0], { id: expect.any(String), name: "Extra night", description: "", price: 60.5, chargeBy: "ROOM", peoplePerRoom: 3, maxQuantity: 4 }],
+  });
 });

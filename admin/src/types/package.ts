@@ -15,6 +15,17 @@ export interface MapLocation {
   longitude: number;
 }
 
+/** The place whose live weather belongs to the trip. */
+export interface PackageWeather {
+  place: string;
+  latitude: number;
+  longitude: number;
+  /** Metres. */
+  elevation: number;
+  /** Puts it first in the home page's weather section. */
+  showOnHome: boolean;
+}
+
 /** For search engines. Null means the website uses the package's own name and overview. */
 export interface PackageSeo {
   /** The last part of the page's address. */
@@ -36,6 +47,8 @@ export interface Package extends PackageSeo {
   isFeatured: boolean;
   /** Null when it isn't on the map. */
   mapLocation: MapLocation | null;
+  /** Missing when the API is older than this screen. */
+  weather?: PackageWeather | null;
   sortOrder: number;
   isActive: boolean;
   destinationId: string;
@@ -70,6 +83,8 @@ export interface PackageDetails {
   groupSize: string;
   /** Missing on packages saved before there were any. */
   facts?: { accommodation: string; meals: string; transport: string; guide: string; permits: string; language: string };
+  /** Facts with a name of their own. Missing on packages saved before there were any. */
+  moreFacts?: { label: string; value: string }[];
   itineraryIntro: string;
   itinerary: PackageDay[];
   included: string[];
@@ -81,7 +96,7 @@ export interface PackageDetails {
   /** Missing on packages saved before there was one. */
   packing?: { intro: string; categories: { title: string; items: string[] }[] };
   /** Missing on packages saved before there were any. */
-  addOns?: { intro: string; packageIds: string[] };
+  addOns?: { intro: string; packageIds: string[]; /** By package id. Missing on packages saved before there were any. */ descriptions?: Record<string, string> };
   /** In groups. Missing on packages saved before there were any. */
   faqs?: { title: string; items: { question: string; answer: string }[] }[];
 }
@@ -137,6 +152,20 @@ export interface GroupPrice {
   offerPrice: number | null;
 }
 
+/** A paid add-on, which a traveller can tick while booking. */
+export interface PackageExtra {
+  id: string;
+  name: string;
+  description: string;
+  /** US dollars, for each person or room, or once. */
+  price: number;
+  chargeBy: "PERSON" | "ROOM" | "FLAT";
+  /** Only used when charging by room. */
+  peoplePerRoom: number;
+  /** The most that one booking pays for. */
+  maxQuantity: number | null;
+}
+
 export interface TripMap {
   title: string;
   imageUrl: string;
@@ -150,6 +179,8 @@ export interface PackageWithDetails extends Package {
   departures: SavedDeparture[];
   /** Smallest group first. Empty when everyone pays the package's price. */
   groupPrices: GroupPrice[];
+  /** Paid add-ons. Missing when the API is older than this screen. */
+  extras?: PackageExtra[];
   tripMaps: TripMap[];
 }
 

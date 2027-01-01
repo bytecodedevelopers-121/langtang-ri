@@ -87,10 +87,10 @@ export function PackageGroupPricesForm({ defaultValues, packagePrice, onSubmit }
       <SideColumn
         side={
           <>
-            <SidePanel title="What travellers pay" icon={Tag} description={rows.length === 0 ? `Everyone pays the package price of ${formatMoney(packagePrice)}, less any group discount.` : `Compared with the package price of ${formatMoney(packagePrice)}.`}>
+            <SidePanel title="What travellers pay" icon={Tag} description={rows.length === 0 ? `Everyone pays the package price of ${formatMoney(packagePrice)}, whatever the size of the group.` : `Compared with the package price of ${formatMoney(packagePrice)}.`}>
               {rows.length > 0 && <PriceSummary rows={rows} packagePrice={packagePrice} />}
             </SidePanel>
-            <SidePanel title="Extras and discounts" icon={Percent} description="Add-ons, promo codes and general group discounts are the same for every package. Those group discounts aren’t used here once this package has its own group prices.">
+            <SidePanel title="Deposits and card fee" icon={Percent} description="These are the same for every package.">
               <Link to={PATHS.BOOKING_OPTIONS} className="text-sm font-medium text-indigo-700 hover:underline">Open booking options</Link>
             </SidePanel>
           </>
@@ -103,7 +103,7 @@ export function PackageGroupPricesForm({ defaultValues, packagePrice, onSubmit }
         onAdd={addRow}
         onRemove={remove}
         addLabel="+ Add Group Size"
-        emptyMessage="No group prices yet."
+        emptyMessage="No group prices yet. Add one for bigger groups to pay less."
         renderRow={(_, index) => {
           const error = errors.groupPrices?.[index];
           const row = rows[index];

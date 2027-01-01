@@ -39,6 +39,11 @@ export interface Booking {
   /** On one of the package's group departures. Otherwise a private trip. */
   isGroupDate: boolean;
   travelers: number;
+  /** Null without one, and on bookings with a code from before there were coupons. */
+  couponId: string | null;
+  promoCode: string | null;
+  /** What the code took off. Already taken off `total`. */
+  discount: number;
   total: number;
   amountPaid: number;
   balance: number;

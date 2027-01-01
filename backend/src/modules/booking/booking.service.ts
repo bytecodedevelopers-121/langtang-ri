@@ -1,12 +1,14 @@
 import { randomInt } from 'node:crypto';
 import { Prisma, type Booking } from '@prisma/client';
-import { BookingRepository, type BookingWithDetails } from './booking.repository';
+import { BookingRepository, couponRefused, type BookingWithDetails } from './booking.repository';
 import { renderInvoicePdf } from './booking-invoice.pdf';
 import { chargeLines, invoiceNumber, METHOD_LABELS, paymentState } from './booking-ledger';
-import { quoteBooking } from './booking-quote';
+import { extraQuantity, quoteBooking } from './booking-quote';
 import { bookingAlertEmail, bookingReceivedEmail } from './booking.mail';
 import { CreateBookingDtoType, CreateInvoiceDtoType, GetBookingsDtoType, RecordPaymentDtoType, UpdateBookingDtoType } from './dto';
 import { BookingOptionsService } from '../booking-options/booking-options.service';
+import { couponProblem } from '../coupon/coupon-rules';
+import { couponTerms, type CouponService } from '../coupon/coupon.service';
 import { PackageService } from '../package/package.service';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -44,6 +46,7 @@ function toView(booking: Booking) {
     startDate: toDateText(booking.startDate),
     rate: booking.rate.toNumber(),
     total,
+    discount: booking.discount.toNumber(),
     payNow: booking.payNow.toNumber(),
     cardFee: booking.cardFee.toNumber(),
     amountPaid,
@@ -68,6 +71,7 @@ export class BookingService {
     private repository: BookingRepository,
     private packages: PackageService,
     private bookingOptions: BookingOptionsService,
+    private coupons: CouponService,
   ) {}
 
   /** Saves the booking, or finds it if this is a repeat of one that was already saved. */
@@ -107,20 +111,23 @@ export class BookingService {
       );
     }
 
-    const addOns = options.addOns
+    const addOns = trip.extras
       .filter(({ id }) => addOnIds.includes(id))
-      .map(({ id, name, price, perPerson }) => ({ id, name, price, perPerson }));
-    const promo = options.promoCodes.find(({ code }) => code === dto.promoCode?.toUpperCase());
+      .map(({ id, name, price, chargeBy, ...extra }) => ({ id, name, price, chargeBy, quantity: extraQuantity({ chargeBy, ...extra }, travelers) }));
+    const coupon = dto.promoCode ? await this.coupons.findByCode(dto.promoCode) : null;
+    const problem = dto.promoCode && couponProblem(coupon, packageSlug);
+    if (problem) throw couponRefused(problem);
+    const terms = coupon && couponTerms(coupon);
     const quote = quoteBooking({
       price: departure?.price ?? trip.price,
       groupPrices: departure?.hasOwnPrice ? [] : trip.groupPrices,
       travelers,
-      groupDiscounts: options.groupDiscounts,
       addOns,
-      promoPercent: promo?.percent ?? 0,
+      coupon: terms,
       depositPercent,
       cardFeePercent: options.cardFeePercent,
     });
+    if (terms && quote.discount === 0) throw couponRefused(`That code is for bookings of at least US$${terms.minSubtotal}.`);
     if (depositPercent !== null && !options.deposits.includes(depositPercent)) {
       throw new ApiError(409, 'The ways to pay have changed. Please refresh the page to see them.');
     }
@@ -128,7 +135,7 @@ export class BookingService {
       throw new ApiError(409, 'The price of this trip has changed. Please refresh the page to see the new price.');
     }
 
-    const booking = await this.repository.create({
+    const data = {
       reference: newReference(),
       submissionId: dto.submissionId,
       packageId: trip.id,
@@ -138,7 +145,7 @@ export class BookingService {
       isGroupDate,
       travelers,
       addOns,
-      promoCode: promo?.code ?? null,
+      promoCode: coupon?.code ?? null,
       paymentChoice: depositPercent === null ? 'FULL' : 'DEPOSIT',
       depositPercent,
       ...quote,
@@ -148,7 +155,8 @@ export class BookingService {
       phone,
       whatsapp,
       notes,
-    });
+    } as const;
+    const booking = await this.repository.create(data, coupon);
     if (!booking) throw new ApiError(409, 'Someone has just booked the last seats on this departure. Please choose another date, or fewer travelers.');
     if (isGroupDate) refreshPlacesLeft();
     // Not waited for: a mail problem must never lose a booking. sendMail logs its own failures.
@@ -163,6 +171,7 @@ export class BookingService {
     const where: Prisma.BookingWhereInput = {
       ...(dto.status ? { status: dto.status } : {}),
       ...(dto.packageId ? { packageId: dto.packageId } : {}),
+      ...(dto.couponId ? { couponId: dto.couponId } : {}),
       ...(dto.startDate ? { startDate: new Date(dto.startDate) } : {}),
       ...(dto.date ? { isGroupDate: dto.date === 'group' } : {}),
       ...(dto.payment ? this.repository.paymentFilter(dto.payment) : {}),

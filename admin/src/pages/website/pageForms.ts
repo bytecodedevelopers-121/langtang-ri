@@ -81,7 +81,12 @@ export const pageForms: Record<string, PageForm> = {
       },
       adventures: { label: "Popular adventures", source: { text: "The cards come from", label: "Activities", path: PATHS.ACTIVITIES, permission: "read:activity" }, fields: [heading, intro] },
       destinations: { label: "Top destinations", source: { text: "The cards come from", label: "Destinations", path: PATHS.DESTINATIONS, permission: "read:destination" }, fields: [heading, intro] },
-      weather: { label: "Weather", note: "The weather updates by itself.", fields: [heading] },
+      weather: {
+        label: "Weather",
+        note: "The weather updates by itself. Places ticked “Show on the home page” in a package's Weather tab come first, followed by a changing choice of other places.",
+        source: { text: "The first places come from", label: "Packages", path: PATHS.PACKAGES, permission: "read:package" },
+        fields: [heading],
+      },
       seasons: {
         label: "Season's best",
         source: { text: "The cards are the packages marked as featured in", label: "Packages", path: PATHS.PACKAGES, permission: "read:package" },

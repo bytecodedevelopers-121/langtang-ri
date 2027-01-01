@@ -55,6 +55,9 @@ const TestimonialsPage = lazy(() => import("@/pages/content/testimonials/Testimo
 const CreateTestimonialPage = lazy(() => import("@/pages/content/testimonials/CreateTestimonialPage"));
 const TestimonialDetailPage = lazy(() => import("@/pages/content/testimonials/TestimonialDetailPage"));
 const BookingsPage = lazy(() => import("@/pages/content/bookings/BookingsPage"));
+const CouponsPage = lazy(() => import("@/pages/content/coupons/CouponsPage"));
+const CreateCouponPage = lazy(() => import("@/pages/content/coupons/CreateCouponPage"));
+const CouponDetailPage = lazy(() => import("@/pages/content/coupons/CouponDetailPage"));
 const BookingOptionsPage = lazy(() => import("@/pages/content/booking-options/BookingOptionsPage"));
 const BookingDetailPage = lazy(() => import("@/pages/content/bookings/BookingDetailPage"));
 const TrekAlbumsPage = lazy(() => import("@/pages/content/trek-albums/TrekAlbumsPage"));
@@ -231,6 +234,17 @@ export const router = createBrowserRouter([
                   {
                     element: <PermissionRoute permission="read:booking-options" />,
                     children: [{ path: "booking-options", element: withSuspense(<BookingOptionsPage />) }],
+                  },
+                  {
+                    element: <PermissionRoute permission="read:coupon" />,
+                    children: [
+                      { path: "coupons", element: withSuspense(<CouponsPage />) },
+                      { path: "coupons/:id", element: withSuspense(<CouponDetailPage />) },
+                    ],
+                  },
+                  {
+                    element: <PermissionRoute permission="create:coupon" />,
+                    children: [{ path: "coupons/create", element: withSuspense(<CreateCouponPage />) }],
                   },
                   {
                     element: <PermissionRoute permission="read:album" />,

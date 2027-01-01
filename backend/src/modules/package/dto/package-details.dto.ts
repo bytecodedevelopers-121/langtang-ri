@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { requiredRichText, richText } from '../../../common/dto/rich-text';
-import { GROUP_LIMIT } from '../../booking-options/dto';
+import { GROUP_LIMIT, noRepeats } from '../../booking-options/dto';
 
 const text = (max: number) => z.string().trim().max(max);
 const requiredText = (max: number) => text(max).min(1);
@@ -21,6 +21,8 @@ export const PackageDetailsDto = z.object({
   groupSize: text(50),
   /** More of the quick facts under the title. */
   facts: z.object({ accommodation: text(100), meals: text(100), transport: text(100), guide: text(100), permits: text(100), language: text(100) }),
+  /** Facts that staff name themselves, shown after the others. */
+  moreFacts: z.array(z.object({ label: requiredText(40), value: requiredText(100) })).max(12),
   itineraryIntro: richText(3000),
   itinerary: z
     .array(
@@ -53,13 +55,20 @@ export const PackageDetailsDto = z.object({
     .array(z.object({ title: requiredText(60), items: z.array(z.object({ question: requiredText(200), answer: requiredRichText(2000) })).min(1).max(30) }))
     .max(12),
   /** Other packages to combine this one with. Those that are hidden or deleted later are left out by the website. */
-  addOns: z.object({
-    intro: richText(2000),
-    packageIds: z
-      .array(requiredText(50))
-      .max(6)
-      .transform((ids) => [...new Set(ids)]),
-  }),
+  addOns: z
+    .object({
+      intro: richText(2000),
+      packageIds: z
+        .array(requiredText(50))
+        .max(6)
+        .transform((ids) => [...new Set(ids)]),
+      /** By package id. Without one, the website uses the package's own headline. */
+      descriptions: z.record(z.string(), text(200)).default({}),
+    })
+    .transform(({ descriptions, ...addOns }) => ({
+      ...addOns,
+      descriptions: Object.fromEntries(addOns.packageIds.flatMap((id) => (descriptions[id] ? [[id, descriptions[id]]] : []))),
+    })),
 });
 
 export type PackageDetailsDtoType = z.infer<typeof PackageDetailsDto>;
@@ -138,6 +147,32 @@ export const PackageGroupPricesDto = z.object({
 export type PackageGroupPricesDtoType = z.infer<typeof PackageGroupPricesDto>;
 export type GroupPrice = PackageGroupPricesDtoType['groupPrices'][number];
 
+/** Paid add-ons, which a traveller can tick while booking. */
+export const PackageExtrasDto = z.object({
+  extras: z
+    .array(
+      z.object({
+        /** Made by the admin. Stays the same when it is renamed. */
+        id: requiredText(50),
+        name: requiredText(120),
+        description: text(300),
+        /** US dollars, for each person or room, or once. */
+        price: z.number().positive().max(100_000).multipleOf(0.01),
+        chargeBy: z.enum(['PERSON', 'ROOM', 'FLAT']),
+        /** Only used when charging by room. */
+        peoplePerRoom: z.number().int().min(1).max(20),
+        /** The most that one booking pays for. Null: no limit. */
+        maxQuantity: z.number().int().min(1).max(1000).nullable(),
+      }),
+    )
+    .max(20)
+    .superRefine(noRepeats(({ id }) => id, 'id', 'This add-on is already in the list'))
+    .superRefine(noRepeats(({ name }) => name.toLowerCase(), 'name', 'This add-on is already in the list')),
+});
+
+export type PackageExtrasDtoType = z.infer<typeof PackageExtrasDto>;
+export type PackageExtra = PackageExtrasDtoType['extras'][number];
+
 export const PackageTripMapsDto = z.object({
   tripMaps: z.array(z.object({ title: requiredText(150), imageUrl, description: richText(500) })).max(10),
 });
@@ -155,6 +190,7 @@ export const EMPTY_PACKAGE_DETAILS: PackageDetailsDtoType = {
   startsAndEnds: '',
   groupSize: '',
   facts: { accommodation: '', meals: '', transport: '', guide: '', permits: '', language: '' },
+  moreFacts: [],
   itineraryIntro: '',
   itinerary: [],
   included: [],
@@ -164,5 +200,5 @@ export const EMPTY_PACKAGE_DETAILS: PackageDetailsDtoType = {
   knowBefore: [],
   packing: { intro: '', categories: [] },
   faqs: [],
-  addOns: { intro: '', packageIds: [] },
+  addOns: { intro: '', packageIds: [], descriptions: {} },
 };

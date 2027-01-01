@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { Link2, Link2Off } from "lucide-react";
 import { onEnter, ToolbarButton, ToolbarDropdown } from "../toolbar-ui";
+import { useEditorValue } from "../useEditorValue";
 import { Button } from "@/components/ui/Button";
 
 function normalizeUrl(url: string): string {
@@ -67,8 +68,8 @@ function LinkForm({ editor, initialUrl, isActive, onDone }: { editor: Editor; in
 }
 
 export function LinkMenu({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
-  const isActive = editor.isActive("link");
-  const currentHref = (editor.getAttributes("link").href as string | undefined) ?? "";
+  const isActive = useEditorValue(editor, (editor) => editor.isActive("link"), false);
+  const currentHref = useEditorValue(editor, (editor) => (editor.getAttributes("link").href as string | undefined) ?? "", "");
 
   return (
     <div className="flex">

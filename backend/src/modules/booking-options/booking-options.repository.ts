@@ -5,8 +5,6 @@ import type { BookingOptionsData } from './types';
 const ID = 1;
 const include = { updatedBy: { select: { firstName: true, lastName: true, email: true } } } satisfies Prisma.BookingOptionsInclude;
 
-const json = (list: object[]) => list as unknown as Prisma.InputJsonValue;
-
 export class BookingOptionsRepository {
   constructor(private prisma: PrismaClient) {}
 
@@ -16,13 +14,7 @@ export class BookingOptionsRepository {
 
   /** False when someone else has saved since `version`, which is 0 before the first save. */
   async save(version: number, options: BookingOptionsData, updatedById: string): Promise<boolean> {
-    const data = {
-      ...options,
-      addOns: json(options.addOns),
-      groupDiscounts: json(options.groupDiscounts),
-      promoCodes: json(options.promoCodes),
-      updatedById,
-    };
+    const data = { ...options, updatedById };
     const { count } =
       version === 0
         ? await this.prisma.bookingOptions.createMany({ data: { ...data, id: ID }, skipDuplicates: true })

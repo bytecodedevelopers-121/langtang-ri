@@ -10,6 +10,22 @@ const MapLocationDto = z.object({
   longitude: z.number().min(80).max(88.3),
 });
 
+/**
+ * A place on the trip to show the live weather of. It can be outside Nepal; the latitude stops at 60 so that
+ * swapped coordinates from the Himalaya are refused.
+ */
+const PackageWeatherDto = z.object({
+  place: z.string().trim().min(1).max(40),
+  latitude: z.number().min(-60).max(60),
+  longitude: z.number().min(-180).max(180),
+  /** Metres. Without it the temperature would be for the average height of the area. */
+  elevation: z.number().int().min(0).max(9000),
+  /** Puts it first in the home page's weather section. */
+  showOnHome: z.boolean(),
+});
+
+export type PackageWeather = z.infer<typeof PackageWeatherDto>;
+
 /** What a package has besides its details, route and dates. */
 export const PackageBasicsDto = z.object({
   name: z.string().trim().min(1).max(150),
@@ -26,6 +42,8 @@ export const PackageBasicsDto = z.object({
   isFeatured: z.boolean().optional(),
   /** One value, so that it can't be half filled in. Null takes the package off the map. */
   mapLocation: MapLocationDto.nullable().optional(),
+  /** Null removes it. */
+  weather: PackageWeatherDto.nullable().optional(),
   sortOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
 });

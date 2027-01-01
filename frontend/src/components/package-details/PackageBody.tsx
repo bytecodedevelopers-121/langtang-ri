@@ -1,6 +1,7 @@
 import { CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { RichText, RichTextItem } from "@/components/ui/RichText";
+import type { GroupRate } from "@/features/bookings/lib/quote";
 import { packageSections } from "@/features/packages/lib/package-sections";
 import type { PackageDetails } from "@/features/packages/types/package-details.types";
 import type { TravelPackage } from "@/features/packages/types/package.types";
@@ -9,13 +10,25 @@ import { AtAGlance } from "./AtAGlance";
 import { IncludedLists } from "./IncludedLists";
 import { Itinerary } from "./Itinerary";
 import { KnowBefore } from "./KnowBefore";
+import { OptionalExtras } from "./OptionalExtras";
 import { PackageFaqs } from "./PackageFaqs";
 import { PackingList } from "./PackingList";
 import { TripMaps } from "./TripMaps";
 import { UsefulInformation } from "./UsefulInformation";
 
+interface PackageBodyProps {
+  item: TravelPackage;
+  details: PackageDetails;
+  /** The size of group that pays the least. */
+  groupOffer?: GroupRate;
+  /** Shown after the costs and dates. */
+  afterPrices?: ReactNode;
+  beforeFaqs?: ReactNode;
+  children?: ReactNode;
+}
+
 /** The page's main column. Sections with nothing in them are left out. The children come last. */
-export function PackageBody({ item, details, children }: { item: TravelPackage; details: PackageDetails; children?: ReactNode }) {
+export function PackageBody({ item, details, groupOffer, afterPrices, beforeFaqs, children }: PackageBodyProps) {
   const { headline, overview, highlights, itinerary, glance, included, excluded, departures, tripMaps, information, knowBefore, packing, faqs } = details;
   const shown = new Set(packageSections(details).map(({ id }) => id));
 
@@ -41,10 +54,13 @@ export function PackageBody({ item, details, children }: { item: TravelPackage; 
       {shown.has("at-a-glance") && <AtAGlance days={glance} />}
       {shown.has("trip-map") && <TripMaps maps={tripMaps} tripName={item.name} />}
       {shown.has("cost") && <IncludedLists included={included} excluded={excluded} />}
-      {shown.has("dates") && <DatesAndPrices slug={item.slug} days={item.days} intro={details.departuresIntro} departures={departures} />}
+      {details.extras.length > 0 && <OptionalExtras extras={details.extras} />}
+      {shown.has("dates") && <DatesAndPrices slug={item.slug} days={item.days} intro={details.departuresIntro} departures={departures} groupOffer={groupOffer} />}
+      {afterPrices}
       {shown.has("useful-info") && <UsefulInformation topics={information} />}
       {shown.has("know-before") && <KnowBefore topics={knowBefore} />}
       {shown.has("packing") && <PackingList {...packing} />}
+      {beforeFaqs}
       {shown.has("faqs") && <PackageFaqs groups={faqs} />}
       {children}
     </div>

@@ -19,6 +19,7 @@ async function openDetails(page: Page, tab = "Overview", saveAs = "Save Overview
     return route.fulfill(api(item));
   });
   await page.goto("/packages/p1");
+  if (tab === "What’s included") await page.getByRole("button", { name: "Included & add-ons" }).click();
   await page.getByRole("button", { name: tab, exact: true }).click();
   return { saves, overview: page.getByRole("textbox", { name: "Overview" }), save: () => page.getByRole("button", { name: saveAs }).click() };
 }

@@ -58,8 +58,19 @@ test("shows every day in a table and a chart, and trips to add", async ({ page }
   await expect(chart.getByText("Day 5: 3,800m")).toBeHidden();
   await expect(page.getByRole("definition").filter({ hasText: "Licensed trekking guide" })).toBeVisible();
 
-  const trips = page.locator("section").filter({ has: page.getByRole("heading", { name: "Extend Your Trip" }) });
+  // The package's own paid add-ons, with what each price is for.
+  await expect(page.locator("#extras").getByRole("listitem")).toContainText([/Porter.*US\$180\/ booking/, /Helicopter.*US\$350\/ person/, /Extra Night.*US\$130\/ room/]);
+  const trips = page.locator("#add-ons");
+  await expect(trips.getByRole("heading", { name: "Add-On Trekking Packages in Nepal" })).toBeVisible();
+  // Right above the questions.
+  await expect(page.locator("#add-ons + #faqs")).toHaveCount(1);
   await expect(trips.getByRole("heading", { level: 3 })).toHaveText(["Chitwan Jungle Safari", "Kathmandu Valley Ride"]);
+  const safari = trips.getByRole("listitem").first();
+  await expect(safari).toContainText("Rhinos, crocodiles and Tharu villages");
+  await expect(safari).toContainText(/\d+ Days?/);
+  // The whole card leads to the package.
+  await safari.click();
+  await expect(page).toHaveURL(/\/packages\/chitwan-safari$/);
 });
 
 test("folds the longer topics, and prints them all", async ({ page }) => {
@@ -81,13 +92,20 @@ test("folds the longer topics, and prints them all", async ({ page }) => {
   await expect(second).toBeVisible();
 });
 
-test("lists what to pack by category", async ({ page }) => {
+test("lists everything to pack by category, with nothing folded", async ({ page }) => {
   await page.goto("/packages/everest-panorama");
   const packing = page.locator("#packing");
   await expect(packing.getByRole("heading", { level: 3 })).toHaveText(["Clothing", "Footwear", "Documents & Money"]);
   await expect(packing.getByRole("listitem")).toHaveCount(7);
+  await expect(packing.getByRole("button")).toHaveCount(0);
   await page.emulateMedia({ media: "print" });
   await expect(packing.getByText("Rupees in small notes")).toBeVisible();
+});
+
+test("shows the facts that staff added after the usual ones", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  await expect(page.locator("dl").first().locator("dt").last()).toHaveText("Walking per Day");
+  await expect(page.locator("dl").first().locator("dd").last()).toHaveText("5–6 hours");
 });
 
 test("answers questions in groups, one at a time on screen and all of them on paper", async ({ page }) => {
@@ -182,6 +200,18 @@ for (const [width, height] of [[1280, 650], [1366, 720], [1440, 900], [1920, 108
   });
 }
 
+test("shows the exchange rates clear of the booking card", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const rates = page.getByRole("region", { name: "Exchange Rates" });
+  // The rates come from Nepal Rastra Bank, and are left out if it can't be reached.
+  test.skip((await rates.count()) === 0, "no exchange rates");
+  await rates.scrollIntoViewIfNeeded();
+  const [box, card] = [(await rates.boundingBox())!, (await page.locator("#book").boundingBox())!];
+  expect(box.x + box.width).toBeLessThanOrEqual(card.x);
+  await rates.getByRole("button", { name: "Trek Cost" }).click();
+  await expect(rates).toContainText("Per person, from");
+});
+
 test("opens the trip map full screen", async ({ page }) => {
   await page.goto("/packages/everest-panorama");
   await page.getByRole("button", { name: /View map/ }).click();
@@ -189,6 +219,17 @@ test("opens the trip map full screen", async ({ page }) => {
   await expect(viewer).toContainText("Sample trip map");
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
+});
+
+test("choosing a group departure beside the page goes to its dates", async ({ page }) => {
+  await page.goto("/packages/everest-panorama");
+  const card = page.getByRole("complementary", { name: "Book this trip" });
+  const dates = page.getByRole("heading", { name: "Dates & prices" });
+  await card.getByRole("button", { name: "Private trip" }).click();
+  await expect(dates).not.toBeInViewport();
+  await card.getByRole("button", { name: "Group departure" }).click();
+  await expect(dates).toBeInViewport();
+  await expect(card.getByRole("button", { name: "Group departure" })).toBeInViewport();
 });
 
 test("takes the number of travelers from the address", async ({ page }) => {
@@ -213,6 +254,12 @@ test("carries the departure date into the booking and works out the price", asyn
   await expect(trip).toContainText("Due to ConfirmUS$510");
   await page.getByLabel(/Dedicated Personal Porter/).check();
   await expect(trip).toContainText("Total Trip PriceUS$2,630");
+  await expect(trip).toContainText("Dedicated Personal Porter (Up to 20 kg)US$180");
+  const helicopter = page.getByLabel(/Helicopter Upgrade/);
+  await helicopter.check();
+  await expect(trip).toContainText("(One-Way) × 2US$700");
+  await expect(trip).toContainText("Total Trip PriceUS$3,330");
+  await helicopter.uncheck();
   await page.getByLabel("Have a Promo or Coupon Code?").fill("nope");
   await page.getByRole("button", { name: "Apply Code" }).click();
   await expect(page.getByText("That code isn’t valid.")).toBeVisible();
@@ -229,7 +276,7 @@ test("needs the required details, explains a refusal, then saves the booking", a
     else await route.fulfill({ status: 201, headers, json: { status: "success", message: "", data: { reference: "LR-TEST2345" } } });
   });
   await page.route("**/api/booking-options/promo-code", (route) =>
-    route.fulfill({ headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, json: { status: "success", message: "", data: { code: "LANGTANG5", percent: 5 } } }),
+    route.fulfill({ headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, json: { status: "success", message: "", data: { code: "LANGTANG5", type: "PERCENT", value: 5, maxDiscount: null, minSubtotal: 0 } } }),
   );
   await page.goto("/book/everest-panorama");
   const submit = page.getByRole("button", { name: "Place My Booking" });

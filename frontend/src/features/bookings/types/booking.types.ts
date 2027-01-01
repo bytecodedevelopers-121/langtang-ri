@@ -1,18 +1,3 @@
-export interface AddOn {
-  id: string;
-  name: string;
-  description: string;
-  /** US dollars. */
-  price: number;
-  /** Charged for each traveller instead of once. */
-  perPerson: boolean;
-}
-
-export interface GroupDiscount {
-  minTravelers: number;
-  percent: number;
-}
-
 /** Set in the admin under Booking Options. */
 export interface BookingOptions {
   /** Whether the API takes bookings. */
@@ -21,15 +6,19 @@ export interface BookingOptions {
   /** Percentages to choose from, lowest first. Paying in full is always possible. */
   deposits: number[];
   cardFeePercent: number;
-  addOns: AddOn[];
-  /** Smallest group first. */
-  groupDiscounts: GroupDiscount[];
   hasPromoCodes: boolean;
 }
 
+/** What a valid code takes off. */
 export interface PromoCode {
   code: string;
-  percent: number;
+  /** A percentage, or US dollars off the whole booking. */
+  type: "PERCENT" | "FIXED";
+  value: number;
+  /** The most that a percentage takes off, in US dollars. */
+  maxDiscount: number | null;
+  /** Below this, before the discount, it takes off nothing. */
+  minSubtotal: number;
 }
 
 /** The percentage of a deposit, or null to pay in full. */

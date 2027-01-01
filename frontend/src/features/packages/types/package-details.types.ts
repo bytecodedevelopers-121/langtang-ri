@@ -116,12 +116,28 @@ export interface FaqGroup {
 }
 
 /** Everything on a package's own page that isn't on its card. Empty parts are left out of the page. The overview, intros, descriptions and topic texts are HTML. */
+/** A paid add-on, which can be ticked while booking. */
+export interface PackageExtra {
+  id: string;
+  name: string;
+  description: string;
+  /** US dollars, for each person or room, or once. */
+  price: number;
+  chargeBy: "PERSON" | "ROOM" | "FLAT";
+  /** Only used when charging by room. */
+  peoplePerRoom: number;
+  /** The most that one booking pays for. Null: no limit. */
+  maxQuantity: number | null;
+}
+
 export interface PackageDetails {
   maxAltitude: number | null;
   grade: string;
   startsAndEnds: string;
   groupSize: string;
   facts: TripFacts;
+  /** Facts that staff named themselves. */
+  moreFacts: { label: string; value: string }[];
   headline: string;
   overview: string;
   highlights: string[];
@@ -136,11 +152,12 @@ export interface PackageDetails {
   departures: PackageDeparture[];
   /** Smallest group first. Empty when everyone pays the package's price. */
   groupPrices: GroupPrice[];
+  extras: PackageExtra[];
   tripMaps: TripMap[];
   information: InformationTopic[];
   knowBefore: KnowBeforeTopic[];
   packing: PackingList;
   faqs: FaqGroup[];
-  /** Trips to combine this one with. The intro is HTML. */
-  addOns: { intro: string; packageIds: string[] };
+  /** Trips to combine this one with. The intro is HTML. Descriptions are by package id, for those that have one. */
+  addOns: { intro: string; packageIds: string[]; descriptions: Record<string, string> };
 }

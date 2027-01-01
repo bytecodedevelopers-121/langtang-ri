@@ -25,7 +25,8 @@ export interface NewBooking {
   captchaToken?: string;
 }
 
-export type BookingResult = { reference: string } | { error: string; status?: number };
+/** `promoProblem` says why the code was refused, when that is what went wrong. */
+export type BookingResult = { reference: string } | { error: string; status?: number; promoProblem?: string };
 
 /** Not `crypto.randomUUID`, which browsers offer on https only. */
 export const newSubmissionId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -36,5 +37,6 @@ const EXPLAINED = [403, 404, 409, 429];
 
 export async function createBooking(booking: NewBooking): Promise<BookingResult> {
   const result = await sendToApi<{ reference: string }>("/bookings", booking, { failed: FAILED, explained: EXPLAINED });
-  return "error" in result ? result : { reference: result.data.reference };
+  if (!("error" in result)) return { reference: result.data.reference };
+  return { error: result.error, status: result.status, promoProblem: result.errors?.find(({ field }) => field === "promoCode")?.message };
 }

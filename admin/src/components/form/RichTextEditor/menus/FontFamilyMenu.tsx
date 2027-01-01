@@ -1,9 +1,11 @@
 import type { Editor } from "@tiptap/react";
 import { ToolbarDropdown, ToolbarMenuItem } from "../toolbar-ui";
+import { useEditorValue } from "../useEditorValue";
 import { FONT_FAMILIES } from "../constants";
 
 export function FontFamilyMenu({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
-  const current = FONT_FAMILIES.find((f) => f.value && editor.isActive("textStyle", { fontFamily: f.value }));
+  const value = useEditorValue(editor, (editor) => (editor.getAttributes("textStyle").fontFamily as string | null | undefined) ?? null, null);
+  const current = FONT_FAMILIES.find((f) => f.value && f.value === value);
 
   return (
     <ToolbarDropdown
@@ -17,7 +19,7 @@ export function FontFamilyMenu({ editor, disabled }: { editor: Editor; disabled?
           {FONT_FAMILIES.map((font) => (
             <ToolbarMenuItem
               key={font.label}
-              active={font.value ? editor.isActive("textStyle", { fontFamily: font.value }) : !current}
+              active={font.value ? font === current : !current}
               onClick={() => {
                 if (font.value) editor.chain().focus().setFontFamily(font.value).run();
                 else editor.chain().focus().unsetFontFamily().run();

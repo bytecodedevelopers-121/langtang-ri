@@ -373,7 +373,7 @@ describe("package details", () => {
     { name: "A", altitude: 1500, day: 1, x: 0, y: 0, label: "above", stay },
     { name: "B", altitude: 4984, day: 2, x: 50, y: 100, label: "right", stay },
   ];
-  const trek = { id: "p1", slug: "loop", name: "Loop", image: null, days: 7, price: 690, mapLocation: null, destination: { slug: "n", name: "N" }, activity: { slug: "t", name: "T" }, seasons: [], isFeatured: false, imageAlt: "", metaTitle: "", metaDescription: "" };
+  const trek = { id: "p1", slug: "loop", name: "Loop", image: null, days: 7, price: 690, mapLocation: null, weather: null, destination: { slug: "n", name: "N" }, activity: { slug: "t", name: "T" }, seasons: [], isFeatured: false, imageAlt: "", metaTitle: "", metaDescription: "" };
   const load = async () => (await import("@/features/packages/api/get-package-details")).getPackageDetails(trek);
 
   it("come from the admin for a real package, never from the sample", async () => {
@@ -419,8 +419,10 @@ describe("package details", () => {
     const { samplePackages } = await import("@/features/packages/data/sample-packages");
     fetchMock.mockRejectedValue(new Error("offline"));
     const item = samplePackages[0]!;
-    const addOns = await getAddOnPackages(item, ["druk-path", "deleted", item.id, "chitwan-safari"]);
+    const addOns = await getAddOnPackages(item, { packageIds: ["druk-path", "deleted", item.id, "chitwan-safari"], descriptions: { "chitwan-safari": "Rhinos by jeep" } });
     expect(addOns.map(({ slug }) => slug)).toEqual(["druk-path", "chitwan-safari"]);
+    // Without a description of its own, a trip shows its headline.
+    expect(addOns.map(({ description }) => description)).toEqual(["The essence of Everest without extreme altitude", "Rhinos by jeep"]);
     const alike = (await getRelatedPackages(item))[0]!;
     expect((await getRelatedPackages(item, [alike])).map(({ slug }) => slug)).not.toContain(alike.slug);
     fetchMock.mockReset();
@@ -563,11 +565,12 @@ describe("site settings", () => {
 describe("weather", () => {
   it("labels each place, and returns nothing when the service fails", async () => {
     const { getWeather } = await import("@/features/weather/api/get-weather");
+    const kathmandu = { place: "Kathmandu", latitude: 27.7172, longitude: 85.324, elevation: 1400 };
     fetchMock.mockResolvedValueOnce(reply([{ current: { temperature_2m: -9.6, weather_code: 73, is_day: 0 } }]));
-    expect(await getWeather()).toEqual([{ place: "Kathmandu", temperature: -10, isDay: false, kind: "snow", label: "Snow" }]);
+    expect(await getWeather([kathmandu])).toEqual([{ place: "Kathmandu", temperature: -10, isDay: false, kind: "snow", label: "Snow" }]);
 
     fetchMock.mockResolvedValueOnce(reply({}, 429));
-    expect(await getWeather()).toEqual([]);
+    expect(await getWeather([kathmandu])).toEqual([]);
   });
 });
 
@@ -658,7 +661,7 @@ describe("an address without a page", () => {
 
 describe("what search engines read about a trip", () => {
   const item = {
-    id: "p1", slug: "loop", name: "Loop", image: "/a.jpg", imageAlt: "", metaTitle: "", metaDescription: "", days: 7, price: 690, mapLocation: null,
+    id: "p1", slug: "loop", name: "Loop", image: "/a.jpg", imageAlt: "", metaTitle: "", metaDescription: "", days: 7, price: 690, mapLocation: null, weather: null,
     destination: { slug: "n", name: "Nepal" }, activity: { slug: "t", name: "Trekking" }, seasons: [], isFeatured: false,
   };
 
@@ -691,5 +694,29 @@ describe("what search engines read about a trip", () => {
     const cut = searchDescription(`<p>${"mountain ".repeat(40)}</p>`);
     expect(cut.length).toBeLessThanOrEqual(161);
     expect(cut).toMatch(/mountain…$/);
+  });
+});
+
+describe("the home page's weather", () => {
+  it("starts with the places ticked in the packages, then others, each place once", async () => {
+    const { getHomeWeather } = await import("@/features/weather/api/get-home-weather");
+    const weather = (place: string, showOnHome = true) => ({ place, latitude: 28, longitude: 85, elevation: 3000, showOnHome });
+    const trek = { name: "Trek", imageUrl: null, price: 1, durationDays: 1, seasons: [], isFeatured: false, mapLocation: null, destination: {}, activity: {} };
+    const items = [weather("Tsergo Ri"), null, weather("Hidden Hill", false), weather("kathmandu"), weather("Tsergo Ri")].map((value, id) => ({ ...trek, id: String(id), slug: String(id), weather: value }));
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (!url.hostname.endsWith("open-meteo.com")) return ok({ items, meta: { totalPages: 1 } });
+      const count = url.searchParams.get("latitude")!.split(",").length;
+      return reply(Array.from({ length: count }, () => ({ current: { temperature_2m: 4.6, weather_code: 0, is_day: 1 } })));
+    });
+
+    const names = (await getHomeWeather()).map(({ place }) => place);
+    expect(names.slice(0, 2)).toEqual(["Tsergo Ri", "kathmandu"]);
+    expect(names).toHaveLength(12);
+    expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(12);
+    expect(names).not.toContain("Hidden Hill");
+
+    fetchMock.mockRejectedValue(new Error("offline"));
+    expect(await getHomeWeather()).toEqual([]);
   });
 });

@@ -86,20 +86,27 @@ Packages each belong to one destination and one activity, so add those first. Hi
 packages too, and neither can be deleted while packages use it. Packages ticked "Feature" show on the home page and in
 the footer; until any are ticked, the first twelve show.
 
-New packages start hidden, and a checklist shows what is missing before you switch them on. A package's overview, itinerary, what's included, route map, trip maps, group price, departures, useful information and SEO have their own tabs in the admin once it is created. Parts left empty don't
-show on its page. Its Bookings tab lists its own bookings. There and under Bookings, group departures and private trips are listed apart; opening a booking shows its payments, where staff record money received. **Duplicate** starts a new package from an existing one, with everything but its departures and its SEO title and description. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
+A package's Weather part, under Maps & weather, names one place on the trip. Ticked "Show on the home page", it comes first in the home page's
+Weather Updates; the rest are a changing choice of the places in `frontend/src/features/weather/data/places.ts`.
+
+New packages start hidden, and a checklist shows what is missing before you switch them on. A package's overview, itinerary, what's included, route map, trip maps, weather, group price, departures, useful information and SEO are edited in the admin once it is created, related ones together in one tab. Parts left empty don't
+show on its page. Its Bookings tab lists its own bookings. There and under Bookings, group departures and private trips are listed apart; opening a booking shows its payments, where staff record money received. **Duplicate** starts a new package from an existing one, with everything but its departures and its SEO title and description. Under Included & add-ons, Add-on trips links up to six other packages below an introduction; their photo, name, length and address come from each package, and so does the short description (its headline, then its SEO description) unless one is written there. Upcoming dates also fill Fixed Departures on the home page. The booking page saves to
 the `bookings` table and takes no payment online. 
 
-Its deposits, add-ons, group discounts, promo codes, card fee and largest group are set in the admin under Booking Options, and
+Trip prices, also those for groups, and paid add-ons are set in each package. Add-ons are under Included & add-ons, and are charged for each traveller, for each room or once, if need be up to a limit. Deposits, card fee and largest group are set in the admin under Booking Options, and
 changes show on the website as soon as they are saved. Booking starts closed, with the design's example prices: check them, then
 tick "Take bookings on the website". While it is closed, the live site's Book Now buttons lead to the contact page. The API works
 out every price again when a booking arrives and refuses one that differs from what the traveller saw, so keep the sums in
-`booking-quote.ts` (API) and `quote.ts` (website) the same. The website never receives the promo codes, only whether a typed one is valid.
+`booking-quote.ts` (API) and `quote.ts` (website) the same. The website never receives the promo codes, only what a typed one takes off.
+
+Promo codes are set in the admin under Coupons. The booking page asks for one only while there is a coupon that is on and hasn't ended. Each takes off a percentage or an amount, at most half the price, and can have a
+minimum, first and last day (in Nepal time), packages, and a limit on its uses, in all and for each email address. A booking counts as a use as soon as it is made,
+in the same transaction as its places; cancelling or deleting it gives the use back. Reopening it takes the use again, even over the limit. A coupon with bookings can only be turned off.
 
 Bookings are handled in the admin under Bookings. A booking on a group departure takes its places as soon as it is made, and cancelling or deleting it
 gives them back. Private trips take none. Staff record payments by hand and can make a PDF invoice. The traveller gets an email when the booking
 arrives, and so do the addresses in `ENQUIRY_ADMIN_EMAILS`; both need the `SMTP_*` settings in `backend/.env`.
-Roles need the booking, booking options and payment permissions, which `npm run db:seed` adds.
+Roles need the booking, booking options, coupon and payment permissions, which `npm run db:seed` adds.
 
 The logos under "We are associated with" are in the admin under Pages, Home, Associations. The footer shows the ones marked for it on every page.
 

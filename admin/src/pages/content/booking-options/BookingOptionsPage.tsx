@@ -41,7 +41,7 @@ export default function BookingOptionsPage() {
           )}
           {!canEdit && <Alert variant="info" message="You can look at these, but not change them." />}
           <fieldset disabled={!canEdit} className="min-w-0">
-            {/* A save gives new add-ons their ids, so the form starts again from what was saved. */}
+            {/* A save sorts the lists, so the form starts again from what was saved. */}
             <BookingOptionsForm key={options.version} options={options} onSubmit={(changes) => save(mutateAsync)({ ...changes, version: options.version })}>
               {error && <Alert variant="error" message={error} />}
             </BookingOptionsForm>

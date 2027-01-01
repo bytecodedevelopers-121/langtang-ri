@@ -51,6 +51,7 @@ beforeAll(async () => {
   await prisma.teamMember.deleteMany();
   await prisma.testimonial.deleteMany();
   await prisma.booking.deleteMany();
+  await prisma.coupon.deleteMany();
   await prisma.bookingOptions.deleteMany();
   await prisma.package.deleteMany();
   await prisma.redirectManager.deleteMany();
@@ -423,6 +424,7 @@ describe('content', () => {
         seasons: ['JUN_AUG', 'APR_MAY'],
         isFeatured: false,
         mapLocation: null,
+        weather: null,
         metaTitle: null,
         metaDescription: null,
         imageAlt: null,
@@ -480,6 +482,31 @@ describe('content', () => {
     await expect(prisma.package.update({ where: { id: created.id }, data: { mapRegion: 'everest' } })).rejects.toThrow();
 
     for (const path of [`/packages/${created.id}`, `/destinations/${place.id}`, `/activities/${activity.id}`]) await call('DELETE', path, { as: 'manager' });
+  });
+
+  it('keeps the place whose weather a package shows', async () => {
+    const make = async (path: string, body: object) => (await call('POST', path, { as: 'manager', body })).body.data;
+    const place = await make('/destinations', { name: 'Windy' });
+    const activity = await make('/activities', { name: 'Windy' });
+    const { id } = await make('/packages', { name: 'Windy Trek', price: 690, durationDays: 7, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] });
+    const change = (body: object) => call('PATCH', `/packages/${id}`, { as: 'manager', body });
+    const shown = async () => (await call('GET', '/packages')).body.data.items.find((item: { id: string }) => item.id === id).weather;
+    const weather = { place: 'Kyanjin Gompa', latitude: 28.2116, longitude: 85.5665, elevation: 3870, showOnHome: true };
+
+    for (const bad of [{ ...weather, place: ' ' }, { ...weather, latitude: 85.5665, longitude: 28.2116 }, { ...weather, elevation: null }, { place: 'Kyanjin Gompa' }]) {
+      expect((await change({ weather: bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(await shown()).toBeNull();
+    expect((await change({ weather })).body.data.weather).toEqual(weather);
+    await change({ price: 700 });
+    expect(await shown()).toEqual(weather);
+
+    const copy = (await call('POST', `/packages/${id}/duplicate`, { as: 'manager', body: { name: 'Windy Copy' } })).body.data;
+    expect(copy.weather).toEqual({ ...weather, showOnHome: false });
+    await change({ weather: null });
+    expect(await shown()).toBeNull();
+
+    for (const path of [`/packages/${id}`, `/packages/${copy.id}`, `/destinations/${place.id}`, `/activities/${activity.id}`]) await call('DELETE', path, { as: 'manager' });
   });
 
   it('changes the address of a package, and leads old links to the new one', async () => {
@@ -546,7 +573,8 @@ describe('content', () => {
         { title: 'Trek', description: '', accommodation: '', meals: '', maxAltitude: 4984, route: 'Syabrubesi to Kyanjin', distance: '9 km', duration: '6 hrs', sleepAltitude: 3870 },
       ],
       facts: { accommodation: 'Tea houses', meals: '', transport: 'Jeep', guide: '', permits: '', language: 'English' },
-      addOns: { intro: '', packageIds: ['another'] },
+      moreFacts: [{ label: 'Wi-Fi', value: 'In most lodges' }],
+      addOns: { intro: '', packageIds: ['another'], descriptions: { another: 'Two days by the river' } },
       included: [], excluded: [], departuresIntro: '', information: [],
       knowBefore: [{ title: 'Best Time', text: '<h3>Spring</h3><table><tbody><tr><td><p>Day</p></td></tr></tbody></table>' }],
       packing: { intro: '<p>Pack light.</p>', categories: [{ title: 'Footwear', items: ['Boots', '<strong>Sandals</strong>'] }] },
@@ -556,6 +584,7 @@ describe('content', () => {
     const route = { returnsToStart: true, stops: [{ name: 'Syabrubesi', altitude: 1503, day: 1, x: 10.5, y: 50, label: 'above', stay }] };
     expect((await patchDetails(details, 'basic')).status).toBe(403);
     expect((await patchDetails({ ...details, maxAltitude: 9001 })).status).toBe(400);
+    expect((await patchDetails({ moreFacts: [{ label: '', value: 'x' }] })).status).toBe(400);
     const map = { title: 'Langtang Loop map', imageUrl: 'https://example.com/map.jpg', description: 'From Syabrubesi' };
     expect((await put('trip-maps', { tripMaps: [map] }, 'basic')).status).toBe(403);
     expect((await put('trip-maps', { tripMaps: [{ ...map, imageUrl: 'javascript:alert(1)' }] })).status).toBe(400);
@@ -579,6 +608,10 @@ describe('content', () => {
     expect((await patchDetails({ included: ['<strong> </strong>'] })).status).toBe(400);
     expect((await patchDetails({ included: ['a'.repeat(301)] })).status).toBe(400);
     expect((await patchDetails({ addOns: { intro: '', packageIds: Array.from({ length: 7 }, (_, index) => `p${index}`) } })).status).toBe(400);
+    expect((await patchDetails({ addOns: { ...details.addOns, descriptions: { another: 'a'.repeat(201) } } })).status).toBe(400);
+    // Descriptions that are empty, or of trips no longer chosen, aren't kept.
+    expect((await patchDetails({ addOns: { ...details.addOns, descriptions: { another: ' ', removed: 'Old' } } })).status).toBe(200);
+    expect((await open()).details.addOns).toEqual({ intro: '', packageIds: ['another'], descriptions: {} });
     for (const bad of [{ title: ' ', text: 'Spring' }, { title: 'Best Time', text: '<p></p>' }]) {
       expect((await patchDetails({ knowBefore: [bad] })).status, JSON.stringify(bad)).toBe(400);
     }
@@ -654,6 +687,23 @@ describe('bookings', () => {
     const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
     const departures = [{ startDate: day(10), price: 1000, spotsLeft: 3 }, { startDate: day(20), price: null, spotsLeft: 0 }];
     await call('PUT', `/packages/${id}/departures`, { as: 'manager', body: { departures } });
+    const extra = { description: 'Ask us', chargeBy: 'FLAT', peoplePerRoom: 2, maxQuantity: null };
+    const porter = { ...extra, id: 'porter', name: 'Porter', price: 180 };
+    const extras = [porter, { ...extra, id: 'helicopter', name: 'Helicopter', price: 350, chargeBy: 'PERSON' }, { ...extra, id: 'night', name: 'Extra night', price: 60.5, chargeBy: 'ROOM' }, { ...extra, id: 'jeep', name: 'Jeep', price: 40, chargeBy: 'PERSON', maxQuantity: 2 }];
+    const setExtras = (list: object[], as = 'manager') => call('PUT', `/packages/${id}/extras`, { as, body: { extras: list } });
+    expect((await setExtras(extras, 'basic')).status).toBe(403);
+    for (const [list, field] of [
+      [[porter, { ...porter, id: 'other', name: 'PORTER' }], 'extras.1.name'], [[porter, { ...porter, name: 'Other' }], 'extras.1.id'], [[{ ...porter, price: 0 }], 'extras.0.price'],
+      [[{ ...porter, chargeBy: 'DAY' }], 'extras.0.chargeBy'], [[{ ...porter, peoplePerRoom: 0 }], 'extras.0.peoplePerRoom'], [[{ ...porter, maxQuantity: 0 }], 'extras.0.maxQuantity'],
+    ] as [object[], string][]) {
+      const refused = await setExtras(list);
+      expect([refused.status, refused.body.errors?.[0]?.field], field).toEqual([400, field]);
+    }
+    expect((await setExtras(extras)).body.data.extras).toEqual(extras);
+    expect((await call('GET', `/packages/slug/${slug}`)).body.data.extras).toEqual(extras);
+    // Another package doesn't have them.
+    const other = await make('/packages', { name: 'Everest Flight', price: 500, durationDays: 1, destinationId: place.id, activityId: activity.id, seasons: ['APR_MAY'] });
+    expect((await call('GET', `/packages/slug/${other.slug}`)).body.data.extras).toEqual([]);
 
     const booking = {
       packageSlug: slug, isGroupDate: false, startDate: day(30), travelers: 2, addOnIds: ['porter', 'helicopter'], promoCode: 'langtang5', depositPercent: 20, total: 3163.5,
@@ -668,6 +718,7 @@ describe('bookings', () => {
     expect([version, updatedAt, updatedBy, options.isOpen]).toEqual([0, null, null, false]);
     expect((await call('PUT', '/booking-options', { as: 'manager', body: { ...options, version, isOpen: true } })).status).toBe(200);
 
+    await prisma.coupon.create({ data: { code: 'LANGTANG5', name: 'Website', type: 'PERCENT', value: 5 } });
     const res = await book();
     expect(res.status).toBe(201);
     expect(res.body.data).toEqual({ reference: expect.stringMatching(/^LR-[2-9A-Z]{8}$/) });
@@ -676,10 +727,21 @@ describe('bookings', () => {
       packageId: id, packageName: 'Everest View', durationDays: 11, startDate: new Date(day(30)), travelers: 2, promoCode: 'LANGTANG5',
       rate: 1225, total: 3163.5, paymentChoice: 'DEPOSIT', depositPercent: 20, payNow: 633, cardFee: 25, fullName: 'Test Person', whatsapp: null, notes: 'Vegetarian',
     });
-    expect(saved.addOns).toMatchObject([{ id: 'porter', price: 180 }, { id: 'helicopter', price: 350 }]);
-    expect((saved.addOns as object[])[0]).not.toHaveProperty('description');
+    expect(saved.addOns).toEqual([{ id: 'porter', name: 'Porter', price: 180, chargeBy: 'FLAT', quantity: 1 }, { id: 'helicopter', name: 'Helicopter', price: 350, chargeBy: 'PERSON', quantity: 2 }]);
 
-    // A departure's own price, a group discount and paying in full.
+    // Three people share two rooms, and the limit of two holds. The invoice lists the same.
+    const shared = await book({ addOnIds: ['night', 'jeep'], promoCode: null, travelers: 3, total: 3876 }, '10.0.3.9');
+    expect(shared.status).toBe(201);
+    const { id: sharedId } = await prisma.booking.findUniqueOrThrow({ where: { reference: shared.body.data.reference } });
+    const charges = async () => (await call('GET', `/bookings/${sharedId}`, { as: 'manager' })).body.data.charges;
+    expect(await charges()).toEqual([{ label: 'Everest View (3 travellers)', amount: 3675 }, { label: 'Extra night (2 rooms)', amount: 121 }, { label: 'Jeep (2 travellers)', amount: 80 }]);
+    // One made before packages had their own add-ons.
+    await prisma.booking.update({ where: { id: sharedId }, data: { total: 3915, addOns: [{ id: 'x', name: 'Permit', price: 20, perPerson: true }, { id: 'y', name: 'Porter', price: 180, perPerson: false }] } });
+    expect((await charges()).slice(1)).toEqual([{ label: 'Permit (3 travellers)', amount: 60 }, { label: 'Porter', amount: 180 }]);
+    await prisma.booking.delete({ where: { id: sharedId } });
+    expect((await book({ packageSlug: other.slug, addOnIds: ['porter'], promoCode: null, total: 1180 }, '10.0.3.9')).status).toBe(409);
+
+    // A departure's own price, and paying in full. Without group prices, a bigger group pays the same each.
     const joinGroup = { ...plain, isGroupDate: true, startDate: day(10) };
     expect((await book({ ...joinGroup, depositPercent: 10, total: 2000 })).status).toBe(201);
     // Its seats are taken straight away, so another two don't fit in the one that is left.
@@ -687,7 +749,7 @@ describe('bookings', () => {
     expect(await placesLeft()).toBe(1);
     const tooMany = await book({ ...joinGroup, total: 2000 });
     expect([tooMany.status, tooMany.body.message]).toEqual([409, 'This departure has only 1 seat left.']);
-    expect((await book({ ...plain, travelers: 4, depositPercent: null, total: 4655 })).status).toBe(201);
+    expect((await book({ ...plain, travelers: 4, depositPercent: null, total: 4900 })).status).toBe(201);
 
     for (const refused of [
       { total: 1 }, { addOnIds: ['nope'] }, { startDate: day(0) }, { ...joinGroup, startDate: day(20), total: 2450 }, { ...joinGroup, startDate: day(30), total: 2450 },
@@ -699,7 +761,7 @@ describe('bookings', () => {
     expect((await book({ packageSlug: 'nope' }, '10.0.3.4')).status).toBe(404);
     expect(await prisma.booking.count()).toBe(3);
 
-    // The package's own group prices replace the group discounts, but not a departure's own price.
+    // The package's own group prices replace its price, but not a departure's own price.
     const setGroupPrices = (groupPrices: object[]) => call('PUT', `/packages/${id}/group-prices`, { as: 'manager', body: { groupPrices } });
     await setGroupPrices([{ minPeople: 2, maxPeople: 3, price: 1200, offerPrice: 1100 }, { minPeople: 4, maxPeople: 6, price: 1000, offerPrice: null }]);
     // Another address, because of the limit on bookings.
@@ -994,29 +1056,21 @@ describe('booking options', () => {
     }
   });
 
-  it('sorts lists, keeps the ids of add-ons and gives new ones their own', async () => {
+  it('sorts lists, and keeps add-ons and promo codes out of it', async () => {
     const current = await edit();
-    const [porter] = current.addOns;
     const saved = (await save({
       ...current, deposits: [20, 10], cardFeePercent: 3.5,
-      addOns: [{ ...porter, name: 'Private porter' }, { name: 'Drone permit', description: '', price: 99.5, perPerson: false }, { ...porter, name: 'Copy' }, { ...porter, id: 'made-up', name: 'Other' }],
-      groupDiscounts: [{ minTravelers: 8, percent: 12.5 }, { minTravelers: 3, percent: 2 }], promoCodes: [{ code: ' spring-27 ', percent: 10 }],
     })).body.data;
-    expect(saved).toMatchObject({ deposits: [10, 20], cardFeePercent: 3.5, groupDiscounts: [{ minTravelers: 3 }, { minTravelers: 8, percent: 12.5 }], promoCodes: [{ code: 'SPRING-27', percent: 10 }] });
-    const addOnIds = saved.addOns.map(({ id }: { id: string }) => id);
-    expect(addOnIds[0]).toBe('porter');
-    expect(new Set(addOnIds).size).toBe(4);
-    expect(addOnIds).not.toContain('made-up');
+    expect(saved).toMatchObject({ deposits: [10, 20], cardFeePercent: 3.5 });
+    // They belong to each package, and to the coupons.
+    expect(saved).not.toHaveProperty('addOns');
+    expect(saved).not.toHaveProperty('promoCodes');
   });
 
   it('refuses mistakes, and says where they are', async () => {
     const current = await edit();
-    const addOn = current.addOns[0];
     for (const [change, field] of [
       [{ deposits: [10, 10] }, 'deposits.1'], [{ deposits: [100] }, 'deposits.0'], [{ maxTravelers: 0 }, 'maxTravelers'], [{ cardFeePercent: 11 }, 'cardFeePercent'],
-      [{ addOns: [addOn, { ...addOn, name: addOn.name.toUpperCase() }] }, 'addOns.1.name'], [{ addOns: [{ ...addOn, price: 0 }] }, 'addOns.0.price'],
-      [{ groupDiscounts: [{ minTravelers: 40, percent: 5 }] }, 'groupDiscounts.0.minTravelers'], [{ groupDiscounts: [{ minTravelers: 4, percent: 55 }] }, 'groupDiscounts.0.percent'],
-      [{ promoCodes: [{ code: 'A B', percent: 5 }] }, 'promoCodes.0.code'], [{ promoCodes: [{ code: 'abc', percent: 5 }, { code: 'ABC', percent: 6 }] }, 'promoCodes.1.code'],
     ] as [object, string][]) {
       const res = await save({ ...current, ...change });
       expect([res.status, res.body.errors?.[0]?.field], field).toEqual([400, field]);
@@ -1025,18 +1079,19 @@ describe('booking options', () => {
   });
 
   it('never tells the website the promo codes, and stops people guessing them', async () => {
+    await prisma.coupon.create({ data: { code: 'SPRING-27', name: 'Spring', type: 'PERCENT', value: 10 } });
     const options = await site();
     expect(options).toMatchObject({ hasPromoCodes: true, deposits: [10, 20] });
     expect(JSON.stringify(options)).not.toContain('SPRING');
     expect(options).not.toHaveProperty('promoCodes');
 
     const check = async (code: string) => call('POST', '/booking-options/promo-code', { body: { code }, ip: '10.7.7.7' });
-    expect((await check('spring-27')).body.data).toEqual({ code: 'SPRING-27', percent: 10 });
+    expect((await check('spring-27')).body.data).toEqual({ code: 'SPRING-27', percent: 10, type: 'PERCENT', value: 10, maxDiscount: null, minSubtotal: 0 });
     const tries: number[] = [];
     for (let i = 0; i < 16; i++) tries.push((await check(`guess-${i}`)).status);
     expect([tries[0], tries.at(-1)]).toEqual([404, 429]);
 
-    await save({ ...(await edit()), promoCodes: [] });
+    await prisma.coupon.updateMany({ data: { isActive: false } });
     expect((await site()).hasPromoCodes).toBe(false);
   });
 });

@@ -32,6 +32,8 @@ function useBookingChange<A>(mutationFn: (variables: A) => Promise<unknown>, suc
       void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all });
       // The places left on a package's dates may have changed.
       void queryClient.invalidateQueries({ queryKey: queryKeys.packages.all });
+      // So may the uses of a coupon.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.coupons.lists });
     },
   });
 }

@@ -22,6 +22,16 @@ test.beforeEach(async ({ page }, info) => {
   if (!info.title.startsWith("loads")) await page.goto("/");
 });
 
+test("the weather scrolls with its buttons", async ({ page }) => {
+  const list = page.getByRole("list", { name: "Current weather by place" });
+  test.skip((await list.count()) === 0, "The weather service can't be reached");
+  await list.scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Previous places" })).toBeDisabled();
+  await page.getByRole("button", { name: "More places" }).click();
+  await expect.poll(() => list.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Previous places" })).toBeEnabled();
+});
+
 test("names a region on the map when it is hovered, and opens it on a quick click", async ({ page }) => {
   const map = page.getByRole("group", { name: "Trekking regions of Nepal" });
   const region = map.getByRole("button", { name: "Everest", exact: true });

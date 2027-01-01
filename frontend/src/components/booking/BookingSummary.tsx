@@ -8,7 +8,7 @@ import { formatDate, formatUsd } from "@/lib/format";
 
 interface BookingSummaryProps {
   item: TravelPackage;
-  /** Per person on the chosen date, before any group discount. */
+  /** Per person on the chosen date, without group prices. */
   price: number;
   groupPrices: GroupPrice[];
   /** e.g. "11 Days · Max Alt. 3,860m · Moderate" */
@@ -27,7 +27,7 @@ export function BookingSummary({ item, price, groupPrices, facts, isPrivate, dat
     ["Trip Start Date", date ? formatDate(date) : "Not chosen yet"],
     ["Travelers & Rate", `${travelers} × ${formatUsd(totals.rate)}`],
     ["Package Subtotal", formatUsd(totals.packageSubtotal)],
-    ["Add-Ons Subtotal", formatUsd(totals.addOnsSubtotal)],
+    ...totals.addOns.map(({ name, price, quantity }): [string, string] => [quantity > 1 ? `${name} × ${quantity}` : name, formatUsd(price * quantity)]),
     ...(totals.promoDiscount > 0 ? ([["Promo Discount", `− ${formatUsd(totals.promoDiscount)}`]] satisfies [string, string][]) : []),
   ];
 
@@ -48,7 +48,7 @@ export function BookingSummary({ item, price, groupPrices, facts, isPrivate, dat
 
       {groups.length > 0 && <details className="group border-b border-line">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-[18px] text-sm text-[#b45309] sm:px-6 [&::-webkit-details-marker]:hidden">
-          {groupPrices.length > 0 ? "View Price by Group Size" : "View Group Discount Rates"}
+          View Price by Group Size
           <ChevronDown aria-hidden="true" className="size-4 text-body transition-transform group-open:rotate-180" />
         </summary>
         <ul className="space-y-2 px-4 pb-5 text-sm sm:px-6">

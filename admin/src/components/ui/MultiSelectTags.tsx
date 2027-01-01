@@ -25,6 +25,8 @@ interface MultiSelectTagsProps {
   value: string[];
   onChange: (value: string[]) => void;
   error?: string;
+  /** Read out by screen readers. */
+  label?: string;
   placeholder?: string;
   disabled?: boolean;
   /** Adds a "+ Create New X" entry to the dropdown that opens an inline create drawer instead of picking a tag. */
@@ -36,6 +38,7 @@ export function MultiSelectTags({
   value,
   onChange,
   error,
+  label,
   placeholder = "Add…",
   disabled = false,
   create,
@@ -98,6 +101,8 @@ export function MultiSelectTags({
         disabled={disabled || (noMoreOptions && !create)}
         onChange={add}
         defaultValue=""
+        aria-label={label}
+        aria-invalid={error ? true : undefined}
         className={cn(
           "w-full rounded-lg border bg-white px-3 py-2 text-sm text-gray-900",
           "outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30",

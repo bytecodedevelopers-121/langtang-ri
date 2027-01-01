@@ -3,7 +3,7 @@ import { useSafeMutation } from "@/hooks/useSafeMutation";
 import { queryKeys } from "@/lib/queryKeys";
 import { createResourceHooks } from "@/lib/resource";
 import { packageService } from "@/services/package.service";
-import type { GroupPrice, PackageDeparture, PackageDetails, PackageRoute, PackageSeo, TripMap } from "@/types/package";
+import type { GroupPrice, PackageExtra, PackageDeparture, PackageDetails, PackageRoute, PackageSeo, PackageWeather, TripMap } from "@/types/package";
 
 export const packageHooks = createResourceHooks("packages", "Package", packageService);
 
@@ -36,6 +36,15 @@ export const useUpdatePackageSeo = (id: string) => {
   });
 };
 
+export const useUpdatePackageWeather = (id: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    successMessage: "Weather saved.",
+    mutationFn: (weather: PackageWeather | null) => packageService.updateWeather(id, weather),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.packages.all }),
+  });
+};
+
 export const useUpdatePackageRoute = (id: string) => {
   const qc = useQueryClient();
   return useSafeMutation({
@@ -59,6 +68,15 @@ export const useUpdatePackageGroupPrices = (id: string) => {
   return useSafeMutation({
     successMessage: "Group prices saved.",
     mutationFn: (groupPrices: GroupPrice[]) => packageService.updateGroupPrices(id, groupPrices),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.packages.all }),
+  });
+};
+
+export const useUpdatePackageExtras = (id: string) => {
+  const qc = useQueryClient();
+  return useSafeMutation({
+    successMessage: "Paid add-ons saved.",
+    mutationFn: (extras: PackageExtra[]) => packageService.updateExtras(id, extras),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.packages.all }),
   });
 };

@@ -1,10 +1,10 @@
-import type { CreatePackageDtoType, PackageDetailsDtoType, PackageRouteDtoType } from '../src/modules/package/dto';
+import type { CreatePackageDtoType, PackageDetailsDtoType, PackageExtra, PackageRouteDtoType } from '../src/modules/package/dto';
 import { GHOREPANI_POON_HILL } from './ghorepani-sample';
 
 type Day = PackageDetailsDtoType['itinerary'][number];
 type Stop = PackageRouteDtoType['stops'][number];
 
-type NewerParts = 'facts' | 'knowBefore' | 'packing' | 'faqs';
+type NewerParts = 'facts' | 'moreFacts' | 'knowBefore' | 'packing' | 'faqs';
 
 export interface SamplePackage {
   basics: Omit<CreatePackageDtoType, 'destinationId' | 'activityId' | 'imageUrl' | 'isActive' | 'overview'>;
@@ -18,6 +18,8 @@ export interface SamplePackage {
   /** Trips to combine it with, by slug. They must come before it in the list. */
   addOns?: { intro: string; slugs: string[] };
   seo?: { metaTitle: string; metaDescription: string; imageAlt: string };
+  /** Paid add-ons. */
+  extras?: PackageExtra[];
   /** [from, to, price per person]. */
   groupPrices: [minPeople: number, maxPeople: number, price: number][];
   /** Each is used on its next occurrence: [month, day, places left, own price]. */
@@ -230,6 +232,11 @@ export const SAMPLE_PACKAGES: SamplePackage[] = [
         stop('Kala Patthar', 5545, 10, [66, 10], 'above', { name: 'Tea house in Pheriche', walk: '7–8 hrs', description: 'A sunrise climb, then a long way down to Pheriche.', highlights: ['Sunrise on Everest', 'Highest point of the trek'] }),
       ],
     },
+    extras: [
+      { id: 'porter', name: 'Dedicated Personal Porter (Up to 20 kg)', description: '1 shared porter per 2 trekkers is already included; add an extra private porter.', price: 180, chargeBy: 'FLAT', peoplePerRoom: 2, maxQuantity: null },
+      { id: 'helicopter', name: 'Kathmandu to Lukla Helicopter Upgrade (One-Way)', description: 'Skip fixed-wing weather delays with a scenic shared helicopter transfer.', price: 350, chargeBy: 'PERSON', peoplePerRoom: 2, maxQuantity: null },
+      { id: 'extra-night', name: 'Extra Night in Kathmandu (3-Star Hotel, B&B)', description: 'Add an extra acclimatization or rest night before or after your trek.', price: 65, chargeBy: 'PERSON', peoplePerRoom: 2, maxQuantity: null },
+    ],
     groupPrices: [[1, 1, 1490], [2, 4, 1420], [5, 8, 1350], [9, 12, 1290]],
     departures: [[3, 28, 8], [4, 16, 5], [10, 2, 12], [10, 16, 3, 1590], [11, 6, 10]],
   },

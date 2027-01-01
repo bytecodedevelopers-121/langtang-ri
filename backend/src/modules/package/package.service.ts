@@ -10,9 +10,12 @@ import {
   UpdatePackageDetailsDtoType,
   PackageRouteDtoType,
   PackageDeparturesDtoType,
+  PackageExtrasDtoType,
   PackageGroupPricesDtoType,
   PackageTripMapsDtoType,
   GroupPrice,
+  PackageExtra,
+  PackageWeather,
   TripMap,
 } from './dto';
 import { ApiError } from '../../common/exceptions/api-error';
@@ -29,18 +32,22 @@ interface StoredFields {
   mapRegion: string | null;
   mapLatitude: number | null;
   mapLongitude: number | null;
+  weather: Prisma.JsonValue;
 }
 
 /** Prisma returns Decimal, which would reach the browser as text. The three map columns become one value. */
-const toResponse = <T extends StoredFields>({ mapRegion: region, mapLatitude: latitude, mapLongitude: longitude, ...item }: T) => ({
+const toResponse = <T extends StoredFields>({ mapRegion: region, mapLatitude: latitude, mapLongitude: longitude, weather, ...item }: T) => ({
   ...item,
   price: item.price.toNumber(),
+  // Only ever written through its DTO.
+  weather: weather as PackageWeather | null,
   mapLocation: region !== null && latitude !== null && longitude !== null ? { region, latitude, longitude } : null,
 });
 
-/** The opposite, for saving. Leaving `mapLocation` out leaves the saved one alone. */
-const toColumns = <T extends Pick<UpdatePackageDtoType, 'mapLocation'>>({ mapLocation, ...dto }: T) => ({
+/** The opposite, for saving. Leaving `mapLocation` or `weather` out leaves the saved one alone. */
+const toColumns = <T extends Pick<UpdatePackageDtoType, 'mapLocation' | 'weather'>>({ mapLocation, weather, ...dto }: T) => ({
   ...dto,
+  ...(weather !== undefined && { weather: weather ?? Prisma.DbNull }),
   ...(mapLocation !== undefined && {
     mapRegion: mapLocation?.region ?? null,
     mapLatitude: mapLocation?.latitude ?? null,
@@ -66,8 +73,9 @@ const toDeparture = ({ id, startDate, price, spotsLeft }: { id: string; startDat
 });
 
 /** Only ever written through their DTOs. */
-const toLists = ({ groupPrices, tripMaps }: { groupPrices: Prisma.JsonValue; tripMaps: Prisma.JsonValue }) => ({
+const toLists = ({ groupPrices, extras, tripMaps }: { groupPrices: Prisma.JsonValue; extras: Prisma.JsonValue; tripMaps: Prisma.JsonValue }) => ({
   groupPrices: groupPrices as GroupPrice[],
+  extras: extras as PackageExtra[],
   tripMaps: tripMaps as TripMap[],
 });
 
@@ -97,18 +105,20 @@ export class PackageService {
     return toResponse(created);
   }
 
-  /** Copies everything but the dates, and the title and description for search engines, which no two pages should share. The copy starts hidden and not featured, so it can be finished first. */
+  /** Copies everything but the dates, and the title and description for search engines, which no two pages should share. The copy starts hidden and not featured, its weather included, so it can be finished first. */
   async duplicate(id: string, { name }: DuplicatePackageDtoType) {
     const source = await this.repository.findById(id);
     if (!source) throw new ApiError(404, 'Package not found');
     const { imageUrl, imageAlt, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, details, route } = source;
-    const { groupPrices, tripMaps } = toLists(source);
+    const { groupPrices, extras, tripMaps } = toLists(source);
+    const { weather } = toResponse(source);
     const slug = await this.newSlug(name);
     const created = await withKnownLinks(async () =>
       this.repository.create({
-        name, slug, imageUrl, imageAlt, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, groupPrices, tripMaps,
+        name, slug, imageUrl, imageAlt, price, durationDays, seasons, destinationId, activityId, mapRegion, mapLatitude, mapLongitude, groupPrices, extras, tripMaps,
         details: details ?? undefined,
         route: route ?? undefined,
+        weather: weather ? { ...weather, showOnHome: false } : undefined,
         isActive: false,
         sortOrder: await this.repository.nextSortOrder(),
       }),
@@ -201,6 +211,11 @@ export class PackageService {
 
   async updateGroupPrices(id: string, { groupPrices }: PackageGroupPricesDtoType) {
     await this.repository.update(id, { groupPrices });
+    return this.published(id);
+  }
+
+  async updateExtras(id: string, { extras }: PackageExtrasDtoType) {
+    await this.repository.update(id, { extras });
     return this.published(id);
   }
 

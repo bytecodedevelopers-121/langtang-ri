@@ -16,7 +16,7 @@ import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { routes } from "@/config/routes";
 import { getBookingOptions } from "@/features/bookings/api/get-booking-options";
-import { lowestRate } from "@/features/bookings/lib/quote";
+import { bestGroupRate, lowestRate } from "@/features/bookings/lib/quote";
 import { getExchangeRates } from "@/features/exchange-rates/api/get-exchange-rates";
 import { getAddOnPackages, getPackage, getPackageDetails, getRelatedPackages } from "@/features/packages/api/get-package-details";
 import { getPackages } from "@/features/packages/api/get-packages";
@@ -62,7 +62,7 @@ export async function generateMetadata(props: PackagePageProps): Promise<Metadat
 export default async function PackagePage(props: PackagePageProps) {
   const item = await findPackage(props);
   const [details, reviews, options, rates] = await Promise.all([getPackageDetails(item), getPackageReviews(item.slug), getBookingOptions(), getExchangeRates()]);
-  const addOns = await getAddOnPackages(item, details?.addOns.packageIds ?? []);
+  const addOns = details ? await getAddOnPackages(item, details.addOns) : [];
   const related = await getRelatedPackages(item, addOns);
   const sections: PackageSection[] = details ? packageSections(details) : [];
   if (reviews.length > 0) sections.push({ id: "reviews", label: "Reviews" });
@@ -72,6 +72,7 @@ export default async function PackagePage(props: PackagePageProps) {
   const questions = details?.faqs.flatMap(({ items }) => items) ?? [];
 
   const from = lowestRate(item.price, departures, groupPrices, options);
+  const exchangeRates = rates.length > 0 && <ExchangeRates rates={rates} from={from} />;
   const trip = tripJsonLd({ item, description: describe(item, details), itinerary: details?.itinerary ?? [], departures, from, reviews });
 
   return (
@@ -100,15 +101,17 @@ export default async function PackagePage(props: PackagePageProps) {
         {sections.length > 1 && <SectionNav sections={sections} />}
         <Container className="grid gap-10 pt-10 lg:grid-cols-[minmax(0,866fr)_minmax(0,400fr)] lg:gap-[54px] lg:pt-12">
           <aside aria-label="Book this trip" className="min-w-0 lg:order-2 print:hidden">
-            <StickyColumn below={rates.length > 0 && <ExchangeRates rates={rates} from={from} />}>
+            <StickyColumn>
               <BookingCard item={item} departures={departures} groupPrices={groupPrices} options={options} />
             </StickyColumn>
           </aside>
-          {details ? <PackageBody item={item} details={details}>{reviewsSection}</PackageBody> : reviewsSection}
+          {details ? (
+            <PackageBody item={item} details={details} groupOffer={bestGroupRate(item.price, options, groupPrices)} afterPrices={exchangeRates} beforeFaqs={addOns.length > 0 && <AddOnTrips intro={details.addOns.intro} packages={addOns} />}>{reviewsSection}</PackageBody>
+          ) : (
+            <div className="min-w-0 space-y-10">{exchangeRates}{reviewsSection}</div>
+          )}
         </Container>
       </div>
-
-      {details && addOns.length > 0 && <AddOnTrips intro={details.addOns.intro} packages={addOns} />}
 
       {related.length > 0 && (
         <section className="py-16 lg:py-20 print:hidden">

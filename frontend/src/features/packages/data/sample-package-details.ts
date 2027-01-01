@@ -42,6 +42,7 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
     startsAndEnds: "Kathmandu",
     groupSize: "1–10 people",
     facts: { accommodation: "Hotels and tea houses", meals: "All meals on the trek", transport: "Mountain flight", guide: "Licensed trekking guide", permits: "", language: "English" },
+    moreFacts: [{ label: "Walking per Day", value: "5–6 hours" }],
     headline: "The essence of Everest without extreme altitude",
     overview,
     highlights: [
@@ -112,7 +113,11 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
       hasOwnPrice: false,
       spotsLeft: index === 2 ? 0 : 8,
     })),
-    groupPrices: [],
+    groupPrices: [
+      { minPeople: 1, maxPeople: 3, price, offerPrice: null },
+      { minPeople: 4, maxPeople: 6, price: Math.round(price * 95) / 100, offerPrice: null },
+      { minPeople: 7, maxPeople: 10, price: Math.round(price * 90) / 100, offerPrice: null },
+    ],
     tripMaps: [{ title: "Sample trip map", imageUrl: "/images/package-details/sample-map.webp", description: "A placeholder until the real map is added." }],
     information: [
       {
@@ -124,7 +129,16 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
       { title: "Permits", text: "We arrange every permit before you arrive. Bring your passport and passport-size photos to the trip briefing in Kathmandu.", points: ["Sagarmatha National Park permit.", "Khumbu Pasang Lhamu municipality permit."] },
       { title: "Altitude & Insurance", text: "The route climbs slowly and includes a rest day in Namche Bazaar. Your guide checks oxygen levels every evening and will turn back early if anyone is unwell.", points: ["Insurance must cover trekking up to 4,000m.", "It must also cover helicopter evacuation."] },
     ],
-    addOns: { intro: "Extra days in Nepal? Add a trip before or after your trek.", packageIds: ["chitwan-safari", "kathmandu-valley-ride"] },
+    extras: [
+      { id: "porter", name: "Dedicated Personal Porter (Up to 20 kg)", description: "1 shared porter per 2 trekkers is already included; add an extra private porter.", price: 180, chargeBy: "FLAT", peoplePerRoom: 2, maxQuantity: null },
+      { id: "helicopter", name: "Kathmandu to Lukla Helicopter Upgrade (One-Way)", description: "Skip fixed-wing weather delays with a scenic shared helicopter transfer.", price: 350, chargeBy: "PERSON", peoplePerRoom: 2, maxQuantity: null },
+      { id: "extra-night", name: "Extra Night in Kathmandu (3-Star Hotel, B&B)", description: "Add an extra acclimatization or rest night before or after your trek.", price: 130, chargeBy: "ROOM", peoplePerRoom: 2, maxQuantity: null },
+    ],
+    addOns: {
+      intro: "Extra days in Nepal? Add a trip before or after your trek.",
+      packageIds: ["chitwan-safari", "kathmandu-valley-ride"],
+      descriptions: { "chitwan-safari": "Rhinos, crocodiles and Tharu villages in the lowlands.", "kathmandu-valley-ride": "Old towns and hill views around the capital." },
+    },
     knowBefore: [
       { title: "How difficult is the trek?", text: "<p>Most days have four to six hours of walking.</p><h3>Fitness</h3><p>Regular hill walks before you travel help a lot.</p>" },
       { title: "Average temperatures", text: "<table><tbody><tr><th>Season</th><th>Namche Bazaar</th></tr><tr><td>Spring</td><td>Day: 5 to 12°C</td></tr><tr><td>Autumn</td><td>Day: 4 to 11°C</td></tr></tbody></table>" },

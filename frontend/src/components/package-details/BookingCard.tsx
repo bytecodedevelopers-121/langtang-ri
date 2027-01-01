@@ -6,7 +6,7 @@ import { TravelerStepper } from "@/components/booking/TravelerStepper";
 import { SelectInput, TextInput } from "@/components/forms/fields";
 import { ButtonLink } from "@/components/ui/Button";
 import { routes } from "@/config/routes";
-import { groupPricesOn, groupRate, groupRates, lowestRate, priceOn } from "@/features/bookings/lib/quote";
+import { groupPricesOn, groupRate, groupRates, priceOn } from "@/features/bookings/lib/quote";
 import { useTomorrow } from "@/features/bookings/lib/use-tomorrow";
 import type { BookingOptions } from "@/features/bookings/types/booking.types";
 import type { GroupPrice, PackageDeparture } from "@/features/packages/types/package-details.types";
@@ -37,18 +37,25 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
   const pricedDates = departure ? [departure] : [];
   const price = priceOn(departure?.startDate ?? "", item.price, pricedDates);
   const groupPrices = groupPricesOn(departure?.startDate ?? "", allGroupPrices, pricedDates);
-  const rate = groupRate(price, travelers, options, groupPrices);
+  const rate = groupRate(price, travelers, groupPrices);
   const rates = groupRates(price, options, groupPrices);
 
-  const from = lowestRate(item.price, departures, allGroupPrices, options);
-  const usual = allGroupPrices.find(({ offerPrice }) => offerPrice === from)?.price;
+  // Of the kind of trip and the date chosen here. The rest of the page shows the lowest of them all.
+  const from = rates.length > 0 ? Math.min(...rates.map((row) => row.rate)) : price;
+  const usual = groupPrices.find(({ offerPrice }) => offerPrice === from)?.price;
   const href = departure ? routes.book(item.slug, { departure: departure.startDate, travelers }) : routes.book(item.slug, { isPrivate: true, date: privateDate, travelers });
+
+  const choose = (value: boolean) => {
+    setIsPrivate(value);
+    // The dates are beside the card on a wide screen. On a phone they are far below it, and going there would hide the card.
+    if (!value && window.matchMedia("(min-width: 64rem)").matches) document.getElementById("dates")?.scrollIntoView();
+  };
 
   return (
     <div id="book" className="scroll-mt-28 rounded-[20px] border border-brand bg-[#fff9f9] p-5 shadow-card lg:py-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5 lg:pb-3">
         <div>
-          <p className="text-sm text-muted">Starts From</p>
+          <p className="text-sm text-muted">{rates.length > 1 ? "Starts From" : "Price per Person"}</p>
           <p className="mt-1 font-serif text-[34px] leading-none font-semibold text-brand">
             {formatUsd(from)}
             {usual !== undefined && <s className="ml-2 font-sans text-sm font-normal text-amber"><span className="sr-only">Usually </span>{formatUsd(usual)}</s>}
@@ -64,7 +71,7 @@ export function BookingCard({ item, departures, groupPrices: allGroupPrices, opt
             type="button"
             aria-pressed={isPrivate === value}
             disabled={!value && open.length === 0}
-            onClick={() => setIsPrivate(value)}
+            onClick={() => choose(value)}
             className={cn("h-10 min-w-0 rounded-full lg:h-9 px-1 text-[13px] font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40", isPrivate === value ? "bg-brand text-white" : "text-ink hover:bg-blush")}
           >
             {label}

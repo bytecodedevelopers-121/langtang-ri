@@ -13,6 +13,7 @@ export const GetBookingsDto = z.object({
   /** On a group departure, or a private trip. */
   date: z.enum(['group', 'own']).optional(),
   packageId: z.string().optional(),
+  couponId: z.string().optional(),
   startDate: z.iso.date().optional(),
 });
 export type GetBookingsDtoType = z.infer<typeof GetBookingsDto>;

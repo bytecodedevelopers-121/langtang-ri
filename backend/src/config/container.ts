@@ -78,6 +78,9 @@ import { PageSeoController } from '../modules/page-seo/page-seo.controller';
 import { BookingOptionsRepository } from '../modules/booking-options/booking-options.repository';
 import { BookingOptionsService } from '../modules/booking-options/booking-options.service';
 import { BookingOptionsController } from '../modules/booking-options/booking-options.controller';
+import { CouponRepository } from '../modules/coupon/coupon.repository';
+import { CouponService } from '../modules/coupon/coupon.service';
+import { CouponController } from '../modules/coupon/coupon.controller';
 import { BookingRepository } from '../modules/booking/booking.repository';
 import { BookingService } from '../modules/booking/booking.service';
 import { BookingController } from '../modules/booking/booking.controller';
@@ -218,10 +221,12 @@ export const packageController = new PackageController(packageService);
 // ─── Booking ──────────────────────────────────────────────────────────────
 export const pageSeoController = new PageSeoController(new PageSeoService(new PageSeoRepository(prisma)));
 
-const bookingOptionsService = new BookingOptionsService(new BookingOptionsRepository(prisma));
+const couponService = new CouponService(new CouponRepository(prisma));
+export const couponController = new CouponController(couponService);
+const bookingOptionsService = new BookingOptionsService(new BookingOptionsRepository(prisma), couponService);
 export const bookingOptionsController = new BookingOptionsController(bookingOptionsService);
 const bookingRepository = new BookingRepository(prisma);
-const bookingService = new BookingService(bookingRepository, packageService, bookingOptionsService);
+const bookingService = new BookingService(bookingRepository, packageService, bookingOptionsService, couponService);
 export const bookingController = new BookingController(bookingService);
 
 // ─── Trek album ──────────────────────────────────────────────────────────────

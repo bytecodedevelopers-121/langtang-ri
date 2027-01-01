@@ -57,6 +57,7 @@ export default async function BookingPage(props: BookingPageProps) {
           facts={facts}
           departures={details?.departures ?? []}
           groupPrices={details?.groupPrices ?? []}
+          extras={details?.extras ?? []}
           options={options}
           countries={countries}
         >

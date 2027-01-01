@@ -23,7 +23,8 @@ const showTab = (tab: HTMLButtonElement | null) => tab?.scrollIntoView?.({ block
 export function Tabs({ tabs, value, onChange }: TabsProps) {
   return (
     // When the tabs don’t fit, they slide sideways on a phone and take a second row on anything wider.
-    <div className="overflow-x-auto">
+    // `relative` keeps the hidden “not saved yet” text inside, so that it can't widen the page.
+    <div className="relative overflow-x-auto">
       <div className="flex gap-x-1 border-b border-gray-200 max-md:min-w-max md:flex-wrap">
         {tabs.map((tab) => (
           <button

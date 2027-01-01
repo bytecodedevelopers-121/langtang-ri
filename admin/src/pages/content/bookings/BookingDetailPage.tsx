@@ -28,6 +28,7 @@ export default function BookingDetailPage() {
   const canEdit = usePermission("update:booking");
   const canDelete = usePermission("delete:booking");
   const canOpenPackage = usePermission("read:package");
+  const canOpenCoupon = usePermission("read:coupon");
   const query = useBooking(id);
   const update = useUpdateBooking(id);
   const remove = useDeleteBooking(id);
@@ -59,6 +60,7 @@ export default function BookingDetailPage() {
                     ["Start date", formatDay(booking.startDate)],
                     ["Length", `${booking.durationDays} ${booking.durationDays === 1 ? "day" : "days"}`],
                     ["Travellers", booking.travelers],
+                    ["Promo code", booking.couponId && canOpenCoupon ? <Link className={linkClass} to={PATHS.COUPON_DETAIL(booking.couponId)}>{booking.promoCode}</Link> : booking.promoCode],
                   ]}
                 />
               </PageCard>

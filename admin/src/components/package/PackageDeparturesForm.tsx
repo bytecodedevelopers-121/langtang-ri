@@ -54,7 +54,7 @@ const toValues = (departures: SavedDeparture[], departuresIntro: string): FormVa
 
 export function PackageDeparturesForm({ durationDays, defaultValues, intro, packagePrice, groupPrices, onSubmit }: PackageDeparturesFormProps) {
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: toValues(defaultValues, intro) });
-  const { control, reset, setValue, formState: { errors, isDirty } } = form;
+  const { control, reset, setValue, formState: { errors, isDirty, isSubmitting } } = form;
   const { fields, append, update, remove } = useFieldArray({ control, name: "departures" });
   const [filter, setFilter] = useState<Filter>("upcoming");
   /** `index` is null for a new one. */
@@ -81,6 +81,10 @@ export function PackageDeparturesForm({ durationDays, defaultValues, intro, pack
   const rates = groupPrices.map(({ price, offerPrice }) => offerPrice ?? price);
   const usualPrice = rates.length > 0 ? `From ${formatMoney(Math.min(...rates))}` : formatMoney(packagePrice);
 
+  /** Adding, changing or removing a departure saves at once: staff took the dialog's button for the last step, and lost the date. */
+  const list = useRef<HTMLFieldSetElement>(null);
+  const saveNow = () => list.current?.form?.requestSubmit();
+
   const finish = (departures: PackageDeparture[]) => {
     if (!editing) return;
     if (editing.index === null) append(departures, { shouldFocus: false });
@@ -92,6 +96,7 @@ export function PackageDeparturesForm({ durationDays, defaultValues, intro, pack
     }
     setEditing(null);
     if (!departures.some((departure) => matches(filter, departureStatus(departure, 0, now)))) setFilter("all");
+    saveNow();
   };
 
   const save = async (values: FormValues) => {
@@ -103,7 +108,8 @@ export function PackageDeparturesForm({ durationDays, defaultValues, intro, pack
 
   return (
     <FormShell form={form} onSubmit={save} submitLabel="Save Departures">
-      <div className="space-y-4">
+      {/* Off while saving, so that the list can’t change under a save. */}
+      <fieldset ref={list} disabled={isSubmitting} className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
             {FILTERS.map(({ value, label }) => {
@@ -130,7 +136,6 @@ export function PackageDeparturesForm({ durationDays, defaultValues, intro, pack
         {shown.length > 0 ? (
           <DepartureTable
             rows={shown}
-           
             durationDays={durationDays}
             usualPrice={usualPrice}
             onEdit={({ index, startDate, price, spotsLeft }) => setEditing({ index, departure: { startDate, price, spotsLeft } })}
@@ -142,7 +147,7 @@ export function PackageDeparturesForm({ durationDays, defaultValues, intro, pack
         )}
         {errors.departures?.root && <p data-form-error className="text-xs text-red-600">{errors.departures.root.message}</p>}
         <p className="text-xs text-gray-500">A booking takes its places as soon as it is made; cancelling it gives them back. Private trips take none. Departures that have started stay here, but don’t show on the website.</p>
-      </div>
+      </fieldset>
 
       <RichTextField control={control} name="departuresIntro" label="Text above the departures" hint="Optional. Shown on the package page." minHeight={64} />
 
@@ -162,11 +167,12 @@ export function PackageDeparturesForm({ durationDays, defaultValues, intro, pack
         <ConfirmDialog
           isOpen
           title={`Remove ${formatDay(removing.startDate)}?`}
-          message={`${removing.booked > 0 ? `${removing.booked} ${removing.booked === 1 ? "traveller has" : "travellers have"} booked this date. Their bookings stay, but nobody else can join. ` : ""}The website doesn’t change until you save.`}
+          message={`${removing.booked > 0 ? `${removing.booked} ${removing.booked === 1 ? "traveller has" : "travellers have"} booked this date. Their bookings stay, but nobody else can join.` : "It is taken off the website at once."}`}
           confirmLabel="Remove"
           onConfirm={() => {
             remove(removing.index);
             setRemoving(null);
+            saveNow();
           }}
           onCancel={() => setRemoving(null)}
         />

@@ -65,6 +65,13 @@ export const queryKeys = {
 
   bookingOptions: ["booking-options"] as const,
 
+  // coupons
+  coupons: {
+    lists: ["coupons", "list"] as const,
+    list: (params?: object) => ["coupons", "list", params] as const,
+    detail: (id: string) => ["coupons", "detail", id] as const,
+  },
+
   pageSeo: ["page-seo"] as const,
 
   // contacts

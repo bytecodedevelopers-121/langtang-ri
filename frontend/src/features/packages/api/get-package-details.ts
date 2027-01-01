@@ -6,7 +6,7 @@ import { buildSamplePackageDetails } from "../data/sample-package-details";
 import { samplePackages } from "../data/sample-packages";
 import { toPackageDetails, type ApiPackageDetails } from "../lib/to-package-details";
 import type { PackageDetails } from "../types/package-details.types";
-import type { TravelPackage } from "../types/package.types";
+import type { AddOnPackage, TravelPackage } from "../types/package.types";
 import { getPackages } from "./get-packages";
 
 export async function getPackage(slug: string): Promise<TravelPackage | undefined> {
@@ -42,11 +42,17 @@ export async function getPackageDetails(item: TravelPackage): Promise<PackageDet
   return details && withCleanText(toPackageDetails(details, item.days));
 }
 
-/** The trips chosen in the admin, in that order. Hidden and deleted ones are left out. */
-export async function getAddOnPackages(item: TravelPackage, ids: string[]): Promise<TravelPackage[]> {
-  if (ids.length === 0) return [];
+/**
+ * The trips chosen in the admin, in that order. Hidden and deleted ones are left out.
+ * One without a description written for it here shows its own headline or, failing that, its description for search engines.
+ */
+export async function getAddOnPackages(item: TravelPackage, { packageIds, descriptions }: Omit<PackageDetails["addOns"], "intro">): Promise<AddOnPackage[]> {
+  if (packageIds.length === 0) return [];
   const packages = await getPackages();
-  return ids.flatMap((id) => packages.find((other) => other.id === id && other.slug !== item.slug) ?? []);
+  const chosen = packageIds.flatMap((id) => packages.find((other) => other.id === id && other.slug !== item.slug) ?? []);
+  return Promise.all(
+    chosen.map(async (other) => ({ ...other, description: descriptions[other.id] || (await getPackageDetails(other))?.headline || other.metaDescription })),
+  );
 }
 
 /** Other packages, the most alike first. `except` are already on the page. */

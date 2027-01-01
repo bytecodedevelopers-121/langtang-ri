@@ -213,6 +213,7 @@ test("gives a package an itinerary, a route map and dates", async ({ page }) => 
   // The other tabs save their own parts.
   expect(details).not.toHaveProperty("highlights");
 
+  await page.getByRole("button", { name: "Maps & weather" }).click();
   await page.getByRole("button", { name: "Route map", exact: true }).click();
   for (const [index, name] of ["Syabrubesi", "Kyanjin"].entries()) {
     await page.getByRole("button", { name: "+ Add Stop" }).click();
@@ -228,6 +229,7 @@ test("gives a package an itinerary, a route map and dates", async ({ page }) => 
   expect(route.stops[1].x).toBeCloseTo(50, 0);
   expect(route.stops[1].y).toBeCloseTo(25, 0);
 
+  await page.getByRole("button", { name: "Prices & dates" }).click();
   await page.getByRole("button", { name: "Departures", exact: true }).click();
   const add = page.getByRole("button", { name: "Add departure" });
   const dialog = page.getByRole("dialog");
@@ -245,6 +247,6 @@ test("gives a package an itinerary, a route map and dates", async ({ page }) => 
   await expect(page.getByRole("row")).toHaveCount(3);
   expect(await saved("departures", "Save Departures")).toEqual({
     departuresIntro: "",
-    departures: [{ startDate: "2099-04-10", price: null, spotsLeft: 10 }, { startDate: "2099-04-20", price: 650.5, spotsLeft: 10 }],
+    departures: [{ startDate: "2099-04-10", price: null, spotsLeft: 10, savedSpotsLeft: 10 }, { startDate: "2099-04-20", price: 650.5, spotsLeft: 10, savedSpotsLeft: 10 }],
   });
 });

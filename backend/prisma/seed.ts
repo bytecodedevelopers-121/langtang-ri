@@ -31,6 +31,7 @@ const PERMISSIONS: Record<string, string[]> = {
   booking: ['read', 'update', 'delete'],
   payment: ['create', 'delete'],
   'booking-options': ['read', 'update'],
+  coupon: ['create', 'read', 'update', 'delete'],
 };
 
 async function seedPermissions() {

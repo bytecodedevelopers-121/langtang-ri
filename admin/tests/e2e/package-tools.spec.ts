@@ -84,6 +84,29 @@ test("tabs show which parts aren't saved yet", async ({ page }) => {
   await expect(tab("Basics")).toBeVisible();
 });
 
+test("parts that belong together share a tab, and links still open each part", async ({ page }) => {
+  const { tab } = await openPackage(page);
+  await tab("Travel info").click();
+  const parts = page.getByRole("group", { name: "Travel info" });
+  await expect(parts.getByRole("button")).toHaveText(["Useful info", "Know before you go", "Packing list", "FAQs"]);
+  await parts.getByRole("button", { name: "FAQs" }).click();
+  await expect(page).toHaveURL(/tab=faqs/);
+  // The open tab leads nowhere else.
+  await tab("Travel info").click();
+  await expect(page).toHaveURL(/tab=faqs/);
+  await page.reload();
+  await expect(parts.getByRole("button", { name: "FAQs" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto(page.url().replace("tab=faqs", "tab=weather"));
+  await page.locator("#weather-place").fill("Lukla");
+  await expect(tab("Maps & weather (not saved yet)")).toBeVisible();
+  await expect(tab("Weather (not saved yet)")).toBeVisible();
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test("duplicating needs permission to add packages", async ({ page }) => {
   await openPackage(page, EVERYTHING.filter((name) => name !== "create:package"));
   await expect(page.getByRole("button", { name: "Duplicate" })).toHaveCount(0);

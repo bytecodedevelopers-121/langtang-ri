@@ -6,7 +6,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { FilesService } from '../src/modules/files/files.service';
 import { MediaRepository } from '../src/modules/media/media.repository';
 import { MediaService } from '../src/modules/media/media.service';
-import { CreatePackageDto, EMPTY_PACKAGE_DETAILS, PackageDeparturesDto, PackageDetailsDto, PackageGroupPricesDto, PackageRouteDto } from '../src/modules/package/dto';
+import { CreatePackageDto, EMPTY_PACKAGE_DETAILS, PackageDeparturesDto, PackageDetailsDto, PackageExtrasDto, PackageGroupPricesDto, PackageRouteDto } from '../src/modules/package/dto';
 import { slugify } from '../src/lib/slugify';
 import { SAMPLE_PACKAGES, type SamplePackage } from './package-samples';
 
@@ -55,7 +55,7 @@ async function seedPackage(sample: SamplePackage, sortOrder: number) {
   }
 
   // The same checks as the API, so that each package can be saved again in the admin.
-  const { mapLocation, ...basics } = CreatePackageDto.omit({ overview: true }).parse({
+  const { mapLocation, weather, ...basics } = CreatePackageDto.omit({ overview: true }).parse({
     ...sample.basics,
     imageUrl: await photoUrl(sample.photo),
     destinationId: destination.id,
@@ -66,6 +66,7 @@ async function seedPackage(sample: SamplePackage, sortOrder: number) {
   const addOns = await prisma.package.findMany({ where: { slug: { in: sample.addOns?.slugs ?? [] } }, select: { id: true } });
   const details = PackageDetailsDto.parse({ ...EMPTY_PACKAGE_DETAILS, ...sample.details, addOns: { intro: sample.addOns?.intro ?? '', packageIds: addOns.map(({ id }) => id) } });
   const route = PackageRouteDto.parse({ ...sample.route, stops });
+  const { extras } = PackageExtrasDto.parse({ extras: sample.extras ?? [] });
   const { groupPrices } = PackageGroupPricesDto.parse({
     groupPrices: sample.groupPrices.map(([minPeople, maxPeople, price]) => ({ minPeople, maxPeople, price, offerPrice: null })),
   });
@@ -82,9 +83,11 @@ async function seedPackage(sample: SamplePackage, sortOrder: number) {
       mapRegion: mapLocation?.region,
       mapLatitude: mapLocation?.latitude,
       mapLongitude: mapLocation?.longitude,
+      weather: weather ?? undefined,
       details,
       route,
       groupPrices,
+      extras,
       departures: { create: departures.map((departure) => ({ ...departure, startDate: new Date(departure.startDate) })) },
     },
   });

@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Mountain } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { FormShell } from "@/components/form/FormShell";
+import { Repeater } from "@/components/form/Repeater";
 import { RichTextField } from "@/components/form/RichTextField";
 import { SideColumn, SidePanel } from "@/components/form/SideColumn";
 import { Input } from "@/components/ui/Input";
@@ -21,6 +22,9 @@ const schema = z.object({
   startsAndEnds: z.string().trim().max(100),
   groupSize: z.string().trim().max(50),
   facts: z.object({ accommodation: factField, meals: factField, transport: factField, guide: factField, permits: factField, language: factField }),
+  moreFacts: z
+    .array(z.object({ label: z.string().trim().min(1, "Enter a name").max(40, "Use at most 40 characters"), value: factField.min(1, "Enter a value") }))
+    .max(12, "Use at most 12 extra facts"),
 });
 
 /** Longer ones wrap on the website, so they are kept short. */
@@ -48,9 +52,11 @@ export function PackageOverviewForm({ defaultValues: saved, onSubmit }: DetailsF
       startsAndEnds: saved?.startsAndEnds ?? "",
       groupSize: saved?.groupSize ?? "",
       facts: saved?.facts ?? NO_FACTS,
+      moreFacts: saved?.moreFacts ?? [],
     },
   });
   const { register, control, formState: { errors } } = form;
+  const moreFacts = useFieldArray({ control, name: "moreFacts" });
 
   return (
     <FormShell form={form} onSubmit={(values) => onSubmit({ ...values, highlights: toItems(values.highlights) })} submitLabel="Save Overview">
@@ -64,6 +70,25 @@ export function PackageOverviewForm({ defaultValues: saved, onSubmit }: DetailsF
             {FACTS.map(({ name, label, placeholder }) => (
               <Input key={name} id={`facts-${name}`} label={label} placeholder={placeholder} error={errors.facts?.[name]?.message} {...register(`facts.${name}`)} />
             ))}
+            <div className="border-t border-gray-200 pt-4">
+              <Repeater
+                label="More facts"
+                description="Anything else, under a name you choose."
+                fields={moreFacts.fields}
+                onAdd={() => moreFacts.append({ label: "", value: "" })}
+                onRemove={moreFacts.remove}
+                onMove={moreFacts.move}
+                addLabel="+ Add Fact"
+                emptyMessage="For example “Wi-Fi” or “Walking per day”."
+                renderRow={(_, index) => (
+                  <div className="space-y-3">
+                    <Input id={`more-facts-${index}-label`} label="Name" placeholder="e.g. Walking per day" required error={errors.moreFacts?.[index]?.label?.message} {...register(`moreFacts.${index}.label`)} />
+                    <Input id={`more-facts-${index}-value`} label="Value" placeholder="e.g. 5–6 hours" required error={errors.moreFacts?.[index]?.value?.message} {...register(`moreFacts.${index}.value`)} />
+                  </div>
+                )}
+              />
+              {errors.moreFacts?.root && <p data-form-error className="mt-2 text-xs text-red-600">{errors.moreFacts.root.message}</p>}
+            </div>
           </SidePanel>
         }
       >

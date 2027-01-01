@@ -73,6 +73,7 @@ test("a package shows its own bookings, by departure, and a booking leads back t
 test("opening a departure's bookings keeps unsaved work", async ({ page }) => {
   await open(page, "/packages/p1");
   await page.getByLabel("Days").first().fill("8");
+  await page.getByRole("button", { name: "Prices & dates" }).click();
   await page.getByRole("button", { name: "Departures", exact: true }).click();
   await page.getByRole("link", { name: "Bookings for 10 Apr 2099" }).click();
   await expect(people(page)).toHaveText(["Group Person"]);

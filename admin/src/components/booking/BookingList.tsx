@@ -57,11 +57,12 @@ export function BookingList({ trip }: BookingListProps) {
   const kind = ["own", "all"].find((value) => value === list.get("date")) ?? "group";
   const packageId = trip?.id ?? (list.get("packageId") || undefined);
   const startDate = list.get("startDate") || undefined;
+  const couponId = list.get("couponId") || undefined;
   const newOnDepartures = useNewBookingCount({ packageId, date: "group" });
   const newPrivate = useNewBookingCount({ packageId, date: "own" });
 
   const chosen = Object.fromEntries(["search", ...FILTERS.map(({ name }) => name)].map((name) => [name, list.get(name) || undefined]));
-  const { data, isLoading, isError, error, isPlaceholderData } = useBookings({ ...chosen, packageId, startDate, date: kind === "all" ? undefined : kind, page: list.page, perPage: 20 });
+  const { data, isLoading, isError, error, isPlaceholderData } = useBookings({ ...chosen, packageId, startDate, couponId, date: kind === "all" ? undefined : kind, page: list.page, perPage: 20 });
   const items = data?.data.items ?? [];
   const meta = data?.data.meta;
 
@@ -101,9 +102,10 @@ export function BookingList({ trip }: BookingListProps) {
   const narrowedTo = [
     !trip && packageId && (items.find((booking) => booking.packageId === packageId)?.packageName ?? "one package"),
     startDate && `starting ${formatDay(startDate)}`,
+    couponId && `with the code ${items.find((booking) => booking.couponId === couponId)?.promoCode ?? "of one coupon"}`,
   ].filter(Boolean);
 
-  const empty = Object.values(chosen).some(Boolean) || startDate || (packageId && !trip)
+  const empty = Object.values(chosen).some(Boolean) || startDate || couponId || (packageId && !trip)
     ? "Nothing matches. Try another search or filter."
     : { group: "No bookings on group departures yet.", own: "No private trips booked yet.", all: "Bookings made on the website appear here." }[kind];
 
@@ -122,7 +124,7 @@ export function BookingList({ trip }: BookingListProps) {
       {isError && <Alert variant="error" message={getErrorMessage(error)} />}
       <div>
         <ListFilters list={list} filters={filters} searchPlaceholder="Name, email, phone or reference…" />
-        {narrowedTo.length > 0 && !isNamedByFilter && <FilterChip label={`Only ${narrowedTo.join(", ")}`} onClear={() => list.set({ packageId: "", startDate: "", date: kind === "group" ? "" : kind })} />}
+        {narrowedTo.length > 0 && !isNamedByFilter && <FilterChip label={`Only ${narrowedTo.join(", ")}`} onClear={() => list.set({ packageId: "", startDate: "", couponId: "", date: kind === "group" ? "" : kind })} />}
         <DataTable
           columns={[traveller, tripColumn, ...DETAILS]}
           data={items}

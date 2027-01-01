@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import { ToolbarDropdown, ToolbarMenuItem } from "../toolbar-ui";
+import { useEditorValue } from "../useEditorValue";
 import { FORMAT_OPTIONS } from "../constants";
 
 const HEADING_STYLES: Record<number, string> = {
@@ -12,11 +13,8 @@ const HEADING_STYLES: Record<number, string> = {
 };
 
 export function FormatMenu({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
-  const activeLevel = [1, 2, 3, 4, 5, 6].find((level) =>
-    editor.isActive("heading", { level }),
-  ) as 1 | 2 | 3 | 4 | 5 | 6 | undefined;
-
-  const currentLabel = FORMAT_OPTIONS.find((o) => o.level === (activeLevel ?? 0))?.label ?? "Paragraph";
+  const activeLevel = useEditorValue(editor, (editor) => [1, 2, 3, 4, 5, 6].find((level) => editor.isActive("heading", { level })) ?? 0, 0);
+  const currentLabel = FORMAT_OPTIONS.find((o) => o.level === activeLevel)?.label ?? "Paragraph";
 
   return (
     <ToolbarDropdown
@@ -30,7 +28,7 @@ export function FormatMenu({ editor, disabled }: { editor: Editor; disabled?: bo
           {FORMAT_OPTIONS.map((option) => (
             <ToolbarMenuItem
               key={option.label}
-              active={option.level === 0 ? editor.isActive("paragraph") : editor.isActive("heading", { level: option.level })}
+              active={option.level === activeLevel}
               onClick={() => {
                 if (option.level === 0) {
                   editor.chain().focus().setParagraph().run();

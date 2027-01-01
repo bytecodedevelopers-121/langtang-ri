@@ -6,6 +6,7 @@ import { toHtml } from "@/lib/richText";
 import { cn } from "@/utils";
 import { cleanPastedList, ListDocument, ListPoint } from "./listDocument";
 import { SimpleToolbar } from "./SimpleToolbar";
+import { CLEAR_OF_BARS } from "./useEditorValue";
 import "./content.css";
 
 interface SimpleRichTextEditorProps {
@@ -67,6 +68,8 @@ export function SimpleRichTextEditor({ value, onChange, onBlur, labelledBy, desc
     editor.setOptions({
       editable: !disabled,
       editorProps: {
+        scrollThreshold: CLEAR_OF_BARS,
+        scrollMargin: CLEAR_OF_BARS,
         ...(isList && { transformPastedText: cleanPastedList }),
         attributes: {
           class: "rte-content outline-none px-3 py-2 text-sm text-gray-900",

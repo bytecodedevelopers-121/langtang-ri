@@ -26,7 +26,8 @@ export function SimpleToolbar({ editor, disabled, isList }: { editor: Editor; di
   const icon = "h-4 w-4";
 
   return (
-    <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-gray-200 bg-gray-50 px-1.5 py-1">
+    // Stays under the navbar while the text scrolls. An open menu goes over the save button.
+    <div role="toolbar" aria-label="Formatting" className="sticky top-0 z-10 has-aria-expanded:z-20 flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-gray-200 bg-gray-50 px-1.5 py-1">
       <ToolbarButton label="Bold" active={state.bold} disabled={disabled} onClick={() => editor.chain().focus().toggleBold().run()}><Bold className={icon} /></ToolbarButton>
       <ToolbarButton label="Italic" active={state.italic} disabled={disabled} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic className={icon} /></ToolbarButton>
       <ToolbarButton label="Underline" active={state.underline} disabled={disabled} onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline className={icon} /></ToolbarButton>

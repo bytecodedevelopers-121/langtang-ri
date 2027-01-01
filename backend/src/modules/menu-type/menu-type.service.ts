@@ -3,6 +3,10 @@ import { MenuTypeRepository } from './menu-type.repository';
 import { CreateMenuTypeDtoType, UpdateMenuTypeDtoType, GetMenuTypesDtoType } from './dto';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { revalidateFrontendTags } from '../../lib/revalidate-frontend';
+
+// Matches the tag in frontend/src/features/navigation/api: the website finds its menu by the type's key.
+const REVALIDATE_TAG = 'navigation';
 
 export class MenuTypeService {
   constructor(private repository: MenuTypeRepository) {}
@@ -43,7 +47,9 @@ export class MenuTypeService {
       if (existing && existing.id !== id) throw new ApiError(409, 'A menu type with this key already exists');
     }
 
-    return this.repository.update(id, dto);
+    const updated = await this.repository.update(id, dto);
+    void revalidateFrontendTags([REVALIDATE_TAG]);
+    return updated;
   }
 
   async remove(id: string) {
@@ -53,6 +59,7 @@ export class MenuTypeService {
     if (inUse > 0) throw new ApiError(409, `Cannot delete: ${inUse} menu items still use this type`);
 
     await this.repository.softDelete(id);
+    void revalidateFrontendTags([REVALIDATE_TAG]);
   }
 
   async restore(id: string) {
@@ -60,5 +67,6 @@ export class MenuTypeService {
     if (!type) throw new ApiError(404, 'Menu type not found');
 
     await this.repository.restore(id);
+    void revalidateFrontendTags([REVALIDATE_TAG]);
   }
 }

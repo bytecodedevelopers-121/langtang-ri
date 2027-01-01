@@ -22,6 +22,7 @@ router.patch('/:id/details', authenticate, authorize('update:package'), asyncHan
 router.put('/:id/route', authenticate, authorize('update:package'), asyncHandler(packageController.updateRoute));
 router.put('/:id/departures', authenticate, authorize('update:package'), asyncHandler(packageController.replaceDepartures));
 router.put('/:id/group-prices', authenticate, authorize('update:package'), asyncHandler(packageController.updateGroupPrices));
+router.put('/:id/extras', authenticate, authorize('update:package'), asyncHandler(packageController.updateExtras));
 router.put('/:id/trip-maps', authenticate, authorize('update:package'), asyncHandler(packageController.updateTripMaps));
 router.delete('/:id', authenticate, authorize('delete:package'), asyncHandler(packageController.remove));
 

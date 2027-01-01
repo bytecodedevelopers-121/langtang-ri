@@ -31,7 +31,12 @@ export const PATHS = {
 
   BOOKINGS: "/bookings",
   BOOKING_DETAIL: (id: string) => `/bookings/${id}`,
+  BOOKINGS_WITH_COUPON: (couponId: string) => `/bookings?date=all&couponId=${couponId}`,
   BOOKING_OPTIONS: "/booking-options",
+
+  COUPONS: "/coupons",
+  COUPON_CREATE: "/coupons/create",
+  COUPON_DETAIL: (id: string) => `/coupons/${id}`,
 
   CONTACTS: "/contacts",
   CONTACT_DETAIL: (id: string) => `/contacts?message=${id}`,

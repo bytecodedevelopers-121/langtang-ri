@@ -20,6 +20,7 @@ import CharacterCount from "@tiptap/extension-character-count";
 import { cn } from "@/utils";
 import { Toolbar } from "./Toolbar";
 import { SourceView } from "./SourceView";
+import { CLEAR_OF_BARS } from "./useEditorValue";
 import { useSourceMode } from "./useSourceMode";
 import { FontSize } from "./extensions/font-size";
 import { Indent } from "./extensions/indent";
@@ -77,6 +78,8 @@ export function RichTextEditor({ value, onChange, disabled, placeholder, minHeig
       onChange(html);
     },
     editorProps: {
+      scrollThreshold: CLEAR_OF_BARS,
+      scrollMargin: CLEAR_OF_BARS,
       attributes: {
         class: cn("rte-content", "outline-none px-3 py-2 text-sm text-gray-900"),
         style: `min-height: ${minHeight}px`,
@@ -108,16 +111,16 @@ export function RichTextEditor({ value, onChange, disabled, placeholder, minHeig
   const characters = editor.storage.characterCount.characters();
 
   return (
-    <div className="overflow-clip rounded-lg border border-gray-300 bg-white focus-within:border-indigo-500">
+    <div className="rounded-lg border border-gray-300 bg-white focus-within:border-indigo-500">
       <Toolbar editor={editor} disabled={disabled} sourceMode={sourceMode} onToggleSourceMode={toggleSourceMode} />
 
       {sourceMode ? (
         <SourceView value={sourceValue} onChange={setSourceValue} disabled={disabled} minHeight={minHeight} />
       ) : (
-        <EditorContent editor={editor} className="border-t border-gray-200" />
+        <EditorContent editor={editor} className="overflow-x-auto" />
       )}
 
-      <div className="flex justify-end border-t border-gray-200 bg-gray-50 px-3 py-1 text-xs text-gray-400">
+      <div className="flex justify-end rounded-b-lg border-t border-gray-200 bg-gray-50 px-3 py-1 text-xs text-gray-400">
         {words} words · {characters} characters
       </div>
     </div>

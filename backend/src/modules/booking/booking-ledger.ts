@@ -1,5 +1,5 @@
 import type { BookingPayment, Prisma } from '@prisma/client';
-import type { AddOn } from '../booking-options/types';
+import type { PackageExtra } from '../package/dto';
 
 const toCents = (amount: Prisma.Decimal | number) => Math.round(Number(amount) * 100);
 const fromCents = (cents: number) => cents / 100;
@@ -19,15 +19,26 @@ interface Charges {
   promoCode: string | null;
 }
 
+interface BookedAddOn extends Pick<PackageExtra, 'name' | 'price'> {
+  chargeBy?: PackageExtra['chargeBy'];
+  quantity?: number;
+  /** Instead of the two above, on bookings from before packages had their own add-ons. */
+  perPerson?: boolean;
+}
+
+const travellers = (count: number) => `${count} ${count === 1 ? 'traveller' : 'travellers'}`;
+
+function addOnLine({ name, price, perPerson, chargeBy = perPerson ? 'PERSON' : 'FLAT', quantity }: BookedAddOn, travelers: number) {
+  const count = quantity ?? (chargeBy === 'PERSON' ? travelers : 1);
+  const units = { PERSON: ` (${travellers(count)})`, ROOM: ` (${count} ${count === 1 ? 'room' : 'rooms'})`, FLAT: '' }[chargeBy];
+  return { label: `${name}${units}`, cents: toCents(price) * count };
+}
+
 /** What makes up the total, line by line. The lines always add up to it. */
 export function chargeLines({ packageName, travelers, rate, total, addOns, promoCode }: Charges) {
-  const people = `${travelers} ${travelers === 1 ? 'traveller' : 'travellers'}`;
   const lines = [
-    { label: `${packageName} (${people})`, cents: toCents(rate) * travelers },
-    ...(addOns as unknown as AddOn[]).map(({ name, price, perPerson }) => ({
-      label: perPerson ? `${name} (${people})` : name,
-      cents: toCents(price) * (perPerson ? travelers : 1),
-    })),
+    { label: `${packageName} (${travellers(travelers)})`, cents: toCents(rate) * travelers },
+    ...(addOns as unknown as BookedAddOn[]).map((addOn) => addOnLine(addOn, travelers)),
   ];
   const discount = toCents(total) - lines.reduce((sum, { cents }) => sum + cents, 0);
   if (discount !== 0) lines.push({ label: promoCode ? `Discount (${promoCode})` : 'Discount', cents: discount });

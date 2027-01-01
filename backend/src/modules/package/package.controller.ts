@@ -9,6 +9,7 @@ import {
   UpdatePackageDetailsDto,
   PackageRouteDto,
   PackageDeparturesDto,
+  PackageExtrasDto,
   PackageGroupPricesDto,
   PackageTripMapsDto,
 } from './dto';
@@ -77,6 +78,13 @@ export class PackageController {
     const result = await this.service.updateGroupPrices(req.params.id as string, dto);
 
     SuccessResponseDto.send(res, { message: 'Package group prices updated successfully', data: result, req });
+  };
+
+  updateExtras = async (req: Request, res: Response) => {
+    const dto = PackageExtrasDto.parse(req.body);
+    const result = await this.service.updateExtras(req.params.id as string, dto);
+
+    SuccessResponseDto.send(res, { message: 'Package add-ons updated successfully', data: result, req });
   };
 
   updateTripMaps = async (req: Request, res: Response) => {

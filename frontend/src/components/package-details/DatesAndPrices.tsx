@@ -3,10 +3,24 @@ import { SeatsLeft } from "@/components/booking/SeatsLeft";
 import { ButtonLink } from "@/components/ui/Button";
 import { RichText } from "@/components/ui/RichText";
 import { routes } from "@/config/routes";
+import type { GroupRate } from "@/features/bookings/lib/quote";
 import type { PackageDeparture } from "@/features/packages/types/package-details.types";
 import { formatDateRange, formatUsd, formatWeekday } from "@/lib/format";
 
-export function DatesAndPrices({ slug, days, intro, departures }: { slug: string; days: number; intro: string; departures: PackageDeparture[] }) {
+interface DatesAndPricesProps {
+  slug: string;
+  days: number;
+  intro: string;
+  departures: PackageDeparture[];
+  /** The size of group that pays the least. The booking card has the price for every size. */
+  groupOffer?: GroupRate;
+}
+
+export function DatesAndPrices({ slug, days, intro, departures, groupOffer }: DatesAndPricesProps) {
+  // Group prices don't apply to a departure with its own price.
+  const ownPrices = departures.filter(({ hasOwnPrice }) => hasOwnPrice).length;
+  const hasGroupPrices = ownPrices < departures.length;
+
   return (
     <section id="dates" className="lg:scroll-mt-3">
       <h2 className="font-display text-[32px] leading-tight text-ink">Dates &amp; prices</h2>
@@ -35,6 +49,13 @@ export function DatesAndPrices({ slug, days, intro, departures }: { slug: string
       <p className="mt-5 text-sm print:hidden">
         Need a different date? <Link href={routes.book(slug, { isPrivate: true })} prefetch={false} className="font-bold text-brand hover:underline">Book a private trip</Link> on the day you choose.
       </p>
+      {groupOffer && hasGroupPrices && (
+        <p className="mt-3 text-sm">
+          <strong className="text-ink">Travelling as a group?</strong> From {formatUsd(groupOffer.rate)} per person for {groupOffer.size}{ownPrices > 0 && " on private trips and some departures"}.{" "}
+          {/* On a wide screen the card is already beside this. */}
+          <a href="#book" className="font-bold whitespace-nowrap text-brand hover:underline lg:hidden print:hidden">See group prices</a>
+        </p>
+      )}
     </section>
   );
 }

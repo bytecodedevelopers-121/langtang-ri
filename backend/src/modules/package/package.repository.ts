@@ -9,7 +9,7 @@ const BY_DATE = { orderBy: { startDate: 'asc' } } satisfies Prisma.Package$depar
 
 const PUBLIC_FIELDS = {
   id: true, slug: true, name: true, imageUrl: true, price: true, durationDays: true, seasons: true, isFeatured: true,
-  mapRegion: true, mapLatitude: true, mapLongitude: true, metaTitle: true, metaDescription: true, imageAlt: true,
+  mapRegion: true, mapLatitude: true, mapLongitude: true, weather: true, metaTitle: true, metaDescription: true, imageAlt: true,
 } satisfies Prisma.PackageSelect;
 
 const LINKED = {
@@ -54,7 +54,7 @@ export class PackageRepository {
   findPublicBySlug(where: Prisma.PackageWhereInput, departuresFrom: Date) {
     return this.prisma.package.findFirst({
       where,
-      select: { ...PUBLIC_FIELDS, ...LINKED, details: true, route: true, groupPrices: true, tripMaps: true, departures: { ...BY_DATE, where: { startDate: { gte: departuresFrom } } } },
+      select: { ...PUBLIC_FIELDS, ...LINKED, details: true, route: true, groupPrices: true, extras: true, tripMaps: true, departures: { ...BY_DATE, where: { startDate: { gte: departuresFrom } } } },
     });
   }
 
@@ -111,7 +111,7 @@ export class PackageRepository {
   }
 
   findMany(where: Prisma.PackageWhereInput, options: { skip: number; take: number }) {
-    return this.prisma.package.findMany({ where, orderBy: ORDER, include: LINKED, omit: { details: true, route: true, groupPrices: true, tripMaps: true }, ...options });
+    return this.prisma.package.findMany({ where, orderBy: ORDER, include: LINKED, omit: { details: true, route: true, groupPrices: true, extras: true, tripMaps: true }, ...options });
   }
 
   findManyPublic(where: Prisma.PackageWhereInput, options: { skip: number; take: number }) {
