@@ -15,6 +15,10 @@ export const formatDate = (date: string | Date): string =>
 export const formatDay = (day: string): string =>
   new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(day));
 
+/** "October 2026" from "2026-10". */
+export const formatMonth = (month: string): string =>
+  new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(month));
+
 export const formatDateTime = (date: string | Date): string =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
 

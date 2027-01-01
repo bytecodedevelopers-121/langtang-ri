@@ -6,7 +6,7 @@ const message = {
   numberOfTraveller: 3, ipAddress: null, country: null, countryCode: null, isRead: false, createdAt: "2026-12-28T06:00:00.000Z",
 };
 const booking = {
-  id: "b1", reference: "LR-7K2MQX9P", packageName: "Langtang Trek", startDate: "2027-04-10", travelers: 2, total: 1380, balance: 1380, paymentState: "unpaid",
+  id: "b1", reference: "LR-7K2MQX9P", packageId: "p1", packageName: "Langtang Trek", startDate: "2027-04-10", travelers: 2, total: 1380, balance: 1380, paymentState: "unpaid",
   fullName: "Test Person", country: "NP", status: "NEW", createdAt: "2026-12-28T06:00:00.000Z",
 };
 
@@ -42,7 +42,7 @@ test("shows what needs attention, and opens it", async ({ page }) => {
   const departures = page.getByRole("region", { name: "Upcoming departures" });
   await expect(departures.getByRole("listitem").first()).toContainText("8 places left4 confirmed2 waiting for you");
   await departures.getByRole("link", { name: /Langtang Trek/ }).click();
-  await expect(page).toHaveURL(/\/bookings\?packageId=p1&startDate=2027-04-10$/);
+  await expect(page).toHaveURL(/\/bookings\?packageId=p1&startDate=2027-04-10&date=group$/);
   await expect(page.getByText("Only Langtang Trek, starting 10 Apr 2027")).toBeVisible();
   await page.getByRole("button", { name: "Show all" }).click();
   await expect(page).toHaveURL(/\/bookings$/);

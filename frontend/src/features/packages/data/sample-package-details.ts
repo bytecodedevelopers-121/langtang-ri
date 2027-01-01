@@ -41,6 +41,8 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
     grade: "Moderate",
     startsAndEnds: "Kathmandu",
     groupSize: "1–10 people",
+    facts: { accommodation: "Hotels and tea houses", meals: "All meals on the trek", transport: "Mountain flight", guide: "Licensed trekking guide", permits: "", language: "English" },
+    moreFacts: [{ label: "Walking per Day", value: "5–6 hours" }],
     headline: "The essence of Everest without extreme altitude",
     overview,
     highlights: [
@@ -74,6 +76,19 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
       day("Flight to Kathmandu (1,400m)", "Morning flight back to Kathmandu, with the afternoon free for sightseeing or shopping.", "Accommodation: 3-Star Hotel", "Meals: B", "Max. Altitude: 1,400m"),
       day("Departure from Nepal", "Private transfer to the airport for your flight home.", "Meals: B"),
     ],
+    glance: ([
+      ["Airport to Kathmandu hotel", "6 km drive", "30 min", 1400, 1400],
+      ["Lukla to Phakding", "8 km", "3–4 hrs", 2860, 2610],
+      ["Phakding to Namche Bazaar", "11 km", "5–6 hrs", 3440, 3440],
+      ["Around Namche Bazaar", "4 km", "3 hrs", 3440, 3440],
+      ["Namche Bazaar to Thame", "10 km", "5–5.5 hrs", 3800, 3800],
+      ["Thame to Khumjung", "11 km", "5 hrs", 3790, 3790],
+      ["Khumjung to Tengboche", "8 km", "5 hrs", 3860, 3860],
+      ["Tengboche to Monjo", "15 km", "6–7 hrs", 3860, 2835],
+      ["Monjo to Lukla", "13 km", "4–5 hrs", 2860, 2860],
+      ["Lukla to Kathmandu", "Flight", "40 min", 2860, 1400],
+      ["Kathmandu hotel to airport", "6 km drive", "30 min", 1400, null],
+    ] as const).map(([route, distance, duration, maxAltitude, sleepAltitude], index) => ({ day: index + 1, route, distance, duration, maxAltitude, sleepAltitude })),
     included: [
       "Private airport pickup and drop-off",
       "2 nights at a 3-star Kathmandu hotel (twin sharing, breakfast)",
@@ -95,9 +110,15 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
       startDate: toDate(first + after * DAY),
       endDate: toDate(first + (after + days - 1) * DAY),
       price,
+      hasOwnPrice: false,
       spotsLeft: index === 2 ? 0 : 8,
     })),
-    mapImage: "/images/package-details/sample-map.webp",
+    groupPrices: [
+      { minPeople: 1, maxPeople: 3, price, offerPrice: null },
+      { minPeople: 4, maxPeople: 6, price: Math.round(price * 95) / 100, offerPrice: null },
+      { minPeople: 7, maxPeople: 10, price: Math.round(price * 90) / 100, offerPrice: null },
+    ],
+    tripMaps: [{ title: "Sample trip map", imageUrl: "/images/package-details/sample-map.webp", description: "A placeholder until the real map is added." }],
     information: [
       {
         title: "Best Time",
@@ -107,6 +128,44 @@ export function buildSamplePackageDetails(today: Date, days: number, price: numb
       { title: "Food & Lodging", text: "Nights on the trail are in family-run tea houses with twin rooms and shared dining halls. Meals are cooked fresh, from dal bhat to noodles, soups and pancakes.", points: ["Vegetarian meals at every stop.", "Sleeping bags are provided."] },
       { title: "Permits", text: "We arrange every permit before you arrive. Bring your passport and passport-size photos to the trip briefing in Kathmandu.", points: ["Sagarmatha National Park permit.", "Khumbu Pasang Lhamu municipality permit."] },
       { title: "Altitude & Insurance", text: "The route climbs slowly and includes a rest day in Namche Bazaar. Your guide checks oxygen levels every evening and will turn back early if anyone is unwell.", points: ["Insurance must cover trekking up to 4,000m.", "It must also cover helicopter evacuation."] },
+    ],
+    extras: [
+      { id: "porter", name: "Dedicated Personal Porter (Up to 20 kg)", description: "1 shared porter per 2 trekkers is already included; add an extra private porter.", price: 180, chargeBy: "FLAT", peoplePerRoom: 2, maxQuantity: null },
+      { id: "helicopter", name: "Kathmandu to Lukla Helicopter Upgrade (One-Way)", description: "Skip fixed-wing weather delays with a scenic shared helicopter transfer.", price: 350, chargeBy: "PERSON", peoplePerRoom: 2, maxQuantity: null },
+      { id: "extra-night", name: "Extra Night in Kathmandu (3-Star Hotel, B&B)", description: "Add an extra acclimatization or rest night before or after your trek.", price: 130, chargeBy: "ROOM", peoplePerRoom: 2, maxQuantity: null },
+    ],
+    addOns: {
+      intro: "Extra days in Nepal? Add a trip before or after your trek.",
+      packageIds: ["chitwan-safari", "kathmandu-valley-ride"],
+      descriptions: { "chitwan-safari": "Rhinos, crocodiles and Tharu villages in the lowlands.", "kathmandu-valley-ride": "Old towns and hill views around the capital." },
+    },
+    knowBefore: [
+      { title: "How difficult is the trek?", text: "<p>Most days have four to six hours of walking.</p><h3>Fitness</h3><p>Regular hill walks before you travel help a lot.</p>" },
+      { title: "Average temperatures", text: "<table><tbody><tr><th>Season</th><th>Namche Bazaar</th></tr><tr><td>Spring</td><td>Day: 5 to 12°C</td></tr><tr><td>Autumn</td><td>Day: 4 to 11°C</td></tr></tbody></table>" },
+    ],
+    packing: {
+      intro: "Pack light, in layers. Leave anything you don’t need at your hotel in Kathmandu.",
+      categories: [
+        { title: "Clothing", items: ["Thermal underwear", "Fleece jacket", "Waterproof jacket"] },
+        { title: "Footwear", items: ["Worn-in trekking boots", "Sandals for the lodge"] },
+        { title: "Documents & Money", items: ["Passport and visa", "Rupees in small notes"] },
+      ],
+    },
+    faqs: [
+      {
+        title: "Planning & Booking",
+        items: [
+          { question: "How early should I book?", answer: "At least a month or two ahead for spring and autumn, when the lodges fill up." },
+          { question: "Can I change my dates after booking?", answer: "Often, depending on availability. Please tell us as early as you can." },
+        ],
+      },
+      {
+        title: "On the Trail",
+        items: [
+          { question: "Do I need trekking experience?", answer: "No, but you should be reasonably fit and wear worn-in boots." },
+          { question: "Is the water safe to drink?", answer: "Only drink boiled or treated water. Bring a refillable bottle and purification tablets." },
+        ],
+      },
     ],
   };
 }

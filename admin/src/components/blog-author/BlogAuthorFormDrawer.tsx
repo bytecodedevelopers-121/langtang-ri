@@ -60,12 +60,13 @@ export function BlogAuthorFormDrawer({
   });
 
   const submit = (values: FormValues) => {
+    // Empty texts are sent too: left out, the old text would stay.
     onSubmit({
       name: values.name,
       slug: values.slug || undefined,
-      salutation: values.salutation || undefined,
+      salutation: values.salutation,
       email: values.email,
-      description: isRichTextEmpty(values.description) ? undefined : values.description,
+      description: isRichTextEmpty(values.description) ? "" : values.description,
       isActive: values.isActive,
     });
   };

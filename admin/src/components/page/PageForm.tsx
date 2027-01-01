@@ -1,4 +1,5 @@
 import { useForm, Controller } from "react-hook-form";
+import { Eye, FileText, Link2, Search } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/Input";
@@ -7,6 +8,7 @@ import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormSection } from "@/components/form/FormSection";
 import { FormShell } from "@/components/form/FormShell";
+import { SideColumn, SidePanel } from "@/components/form/SideColumn";
 import { RichTextEditor } from "@/components/form/RichTextEditor";
 import type { Page, PageFormValues } from "@/types/page";
 
@@ -58,7 +60,7 @@ export function PageForm({ defaultValues, pages = [], onSubmit, submitLabel }: P
       title: values.title,
       slug: values.slug || undefined,
       content: values.content,
-      parentId: values.parentId || undefined,
+      parentId: values.parentId || null,
       pageOrder: values.pageOrder,
       isActive: values.isActive,
       metaTitle: values.metaTitle,
@@ -69,23 +71,30 @@ export function PageForm({ defaultValues, pages = [], onSubmit, submitLabel }: P
 
   return (
     <FormShell form={form} onSubmit={submit} submitLabel={submitLabel}>
-        <FormSection title="Content" columns={2}>
+      <SideColumn
+        side={
+          <>
+            <SidePanel title="Visibility" icon={Eye}>
+              <Checkbox label="Active" {...register("isActive")} />
+            </SidePanel>
+            <SidePanel title="Address" icon={Link2}>
+              <Input id="page-slug" label="Slug" hint="Leave blank to auto-generate from the title" error={errors.slug?.message} {...register("slug")} />
+              {/* Controlled, so the saved parent still shows when the list of pages arrives later. */}
+              <Controller
+                name="parentId"
+                control={control}
+                render={({ field }) => (
+                  <Select id="page-parentId" label="Parent Page" placeholder="None (top-level)" options={parentOptions} error={errors.parentId?.message} {...field} />
+                )}
+              />
+            </SidePanel>
+          </>
+        }
+      >
+        <FormSection title="Content" icon={FileText} columns={2}>
           <div className="sm:col-span-2">
-            <Input label="Title" required error={errors.title?.message} {...register("title")} />
+            <Input id="page-title" label="Title" required error={errors.title?.message} {...register("title")} />
           </div>
-          <Input
-            label="Slug"
-            hint="Leave blank to auto-generate from the title"
-            error={errors.slug?.message}
-            {...register("slug")}
-          />
-          <Select
-            label="Parent Page"
-            placeholder="None (top-level)"
-            options={parentOptions}
-            error={errors.parentId?.message}
-            {...register("parentId")}
-          />
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-sm font-medium text-gray-700">Body</label>
             <Controller
@@ -99,16 +108,16 @@ export function PageForm({ defaultValues, pages = [], onSubmit, submitLabel }: P
                 />
               )}
             />
-            {errors.content && <p className="mt-1 text-xs text-red-600">{errors.content.message}</p>}
+            {errors.content && <p data-form-error className="mt-1 text-xs text-red-600">{errors.content.message}</p>}
           </div>
-          <Checkbox label="Active" {...register("isActive")} />
         </FormSection>
 
-        <FormSection title="SEO" description="Overrides for search engines" columns={2}>
-          <Input label="Meta Title" error={errors.metaTitle?.message} {...register("metaTitle")} />
-          <Input label="Meta Keywords" error={errors.metaKeywords?.message} {...register("metaKeywords")} />
+        <FormSection title="SEO" icon={Search} description="Overrides for search engines" columns={2}>
+          <Input id="page-metaTitle" label="Meta Title" error={errors.metaTitle?.message} {...register("metaTitle")} />
+          <Input id="page-metaKeywords" label="Meta Keywords" error={errors.metaKeywords?.message} {...register("metaKeywords")} />
           <div className="sm:col-span-2">
             <Textarea
+              id="page-metaDescription"
               label="Meta Description"
               rows={2}
               error={errors.metaDescription?.message}
@@ -116,6 +125,7 @@ export function PageForm({ defaultValues, pages = [], onSubmit, submitLabel }: P
             />
           </div>
         </FormSection>
+      </SideColumn>
     </FormShell>
   );
 }

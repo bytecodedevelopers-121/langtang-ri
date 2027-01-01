@@ -1,15 +1,12 @@
-import type { Metadata } from "next";
 import { PackageListing } from "@/components/packages/PackageListing";
 import { PageHero } from "@/components/sections/PageHero";
 import { routes } from "@/config/routes";
 import { getAdventures } from "@/features/adventures/api/get-adventures";
 import { getDestinations } from "@/features/destinations/api/get-destinations";
 import { getPackages } from "@/features/packages/api/get-packages";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Packages",
-  description: "Compare guided treks, hikes, tours and safaris by destination, price and length with Langtang Ri Trekking & Expedition.",
-};
+export const generateMetadata = () => fixedPageMetadata("/packages");
 
 export default async function PackagesPage() {
   const [packages, destinations, activities] = await Promise.all([getPackages(), getDestinations(), getAdventures()]);

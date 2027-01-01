@@ -11,7 +11,7 @@ function secretMatches(given: string | null): boolean {
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
-/** Called by backend/src/lib/revalidate-frontend.ts after an edit in the admin. */
+/** Called by backend/src/modules/cache-refresh after an edit in the admin. The path "*" means every page. */
 export async function POST(request: Request) {
   if (!secretMatches(request.headers.get("x-revalidate-secret"))) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -23,7 +23,10 @@ export async function POST(request: Request) {
 
   // Expire at once: the next visitor should see the edit, not one more stale page.
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
-  for (const path of paths) revalidatePath(path);
+  for (const path of paths) {
+    if (path === "*") revalidatePath("/", "layout");
+    else revalidatePath(path);
+  }
 
   return Response.json({ revalidated: true, tags, paths });
 }

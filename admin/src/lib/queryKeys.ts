@@ -63,12 +63,38 @@ export const queryKeys = {
     detail: (id: string) => ["bookings", "detail", id] as const,
   },
 
+  bookingOptions: ["booking-options"] as const,
+
+  // coupons
+  coupons: {
+    lists: ["coupons", "list"] as const,
+    list: (params?: object) => ["coupons", "list", params] as const,
+    detail: (id: string) => ["coupons", "detail", id] as const,
+  },
+
+  pageSeo: ["page-seo"] as const,
+
   // contacts
   contacts: {
     all: ["contacts"] as const,
     adminList: (params?: object) => ["contacts", "admin-list", params] as const,
     detail: (id: string) => ["contacts", "detail", id] as const,
   },
+
+  // trek albums
+  trekAlbums: {
+    all: ["trek-albums"] as const,
+    list: (params?: object) => ["trek-albums", "list", params] as const,
+    detail: (id: string) => ["trek-albums", "detail", id] as const,
+  },
+
+  // website pages edited section by section
+  sitePages: {
+    detail: (key: string) => ["site-pages", key] as const,
+    history: (key: string) => ["site-pages", key, "history"] as const,
+    preview: (key: string) => ["site-pages", key, "preview"] as const,
+  },
+  cacheRefresh: ["cache-refresh"] as const,
 
   // media
   media: {

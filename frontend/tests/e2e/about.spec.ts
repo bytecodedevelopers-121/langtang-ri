@@ -26,3 +26,11 @@ test("is reached from the home page and leads back through the breadcrumb", asyn
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL("/");
 });
+
+test("shows its text, photos and milestones", async ({ page }) => {
+  await page.goto("/about");
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Unforgettable travel experiences", "Mission", "Vision", "Values", "Our Journey", "Gathering moments"]);
+  await expect(page.getByRole("img", { name: "Hiker in a blue jacket crossing open grassland" })).toBeVisible();
+  await expect(page.locator("#history li")).toHaveCount(6);
+  await expect(page.getByText("Since 1991, we have been designing")).toBeVisible();
+});

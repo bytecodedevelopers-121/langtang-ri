@@ -3,9 +3,10 @@ import { apiGet } from "@/lib/api/api-client";
 import { sampleContent } from "@/lib/sample-content";
 import type { Paginated } from "@/types/api.types";
 import { samplePackages } from "../data/sample-packages";
-import type { MapLocation, Season, TravelPackage } from "../types/package.types";
+import type { MapLocation, PackageWeather, Season, TravelPackage } from "../types/package.types";
 
 interface ApiPackage {
+  id: string;
   slug: string;
   name: string;
   imageUrl: string | null;
@@ -14,6 +15,11 @@ interface ApiPackage {
   seasons: (keyof typeof seasonNames)[];
   isFeatured: boolean;
   mapLocation: MapLocation | null;
+  /** Missing when the API is older than the website. */
+  weather?: PackageWeather | null;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  imageAlt: string | null;
   destination: { slug: string; name: string };
   activity: { slug: string; name: string };
 }
@@ -29,10 +35,12 @@ export async function getPackages(): Promise<TravelPackage[]> {
     const rest = await Promise.all(Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) => getPage(index + 2)));
     const items = [first, ...rest].flatMap((page) => page.items);
     if (items.length === 0) return sampleContent(samplePackages);
-    return items.map(({ slug, name, imageUrl, price, durationDays, seasons, isFeatured, mapLocation, destination, activity }) => ({
+    return items.map(({ id, slug, name, imageUrl, price, durationDays, seasons, isFeatured, mapLocation, weather, destination, activity, metaTitle, metaDescription, imageAlt }) => ({
+      id,
       slug,
       name,
       image: imageUrl,
+      imageAlt: imageAlt ?? "",
       days: durationDays,
       price,
       destination,
@@ -40,6 +48,9 @@ export async function getPackages(): Promise<TravelPackage[]> {
       seasons: seasons.map((season) => seasonNames[season]),
       isFeatured,
       mapLocation,
+      weather: weather ?? null,
+      metaTitle: metaTitle ?? "",
+      metaDescription: metaDescription ?? "",
     }));
   } catch (error) {
     console.error(`[api] ${error instanceof Error ? error.message : String(error)}`);

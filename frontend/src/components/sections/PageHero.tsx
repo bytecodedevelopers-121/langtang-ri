@@ -6,6 +6,8 @@ import { breadcrumbJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 
 interface PageHeroProps {
   title: string;
+  /** Shorter name for the breadcrumb, when the title is a long one. */
+  breadcrumb?: string;
   description: string;
   image: string;
   /** This page's own address, for the breadcrumb. */
@@ -15,8 +17,8 @@ interface PageHeroProps {
 }
 
 /** The photo banner at the top of inner pages. */
-export function PageHero({ title, description, image, path, parent }: PageHeroProps) {
-  const crumbs = [{ label: "Home", path: routes.home }, ...(parent ? [parent] : []), { label: title, path }];
+export function PageHero({ title, breadcrumb = title, description, image, path, parent }: PageHeroProps) {
+  const crumbs = [{ label: "Home", path: routes.home }, ...(parent ? [parent] : []), { label: breadcrumb, path }];
 
   return (
     <section className="relative flex min-h-[480px] overflow-hidden bg-ink text-surface lg:min-h-[550px]">
@@ -32,12 +34,12 @@ export function PageHero({ title, description, image, path, parent }: PageHeroPr
                 <span aria-hidden="true">/</span>
               </li>
             ))}
-            <li aria-current="page">{title}</li>
+            <li aria-current="page">{breadcrumb}</li>
           </ol>
         </nav>
         <div>
           <h1 className="font-display text-5xl leading-[1.2] break-words sm:text-[64px]">{title}</h1>
-          <p className="mt-4 max-w-[540px] text-lg leading-6">{description}</p>
+          {description && <p className="mt-4 max-w-[540px] text-lg leading-6">{description}</p>}
         </div>
       </Container>
     </section>

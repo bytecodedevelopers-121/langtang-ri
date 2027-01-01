@@ -1,6 +1,8 @@
 export class ApiError extends Error {
   statusCode: number;
   isOperational: boolean;
+  /** Which inputs are wrong, for a form to point at. */
+  fieldErrors?: { field: string; message: string }[];
 
   constructor(statusCode: number, message: string, isOperational = true) {
     super(message);

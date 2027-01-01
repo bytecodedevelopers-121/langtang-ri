@@ -32,7 +32,7 @@ export function BookingPayments({ booking, save }: { booking: BookingDetails; sa
   const remove = useRemovePayment(booking.id);
   const [isAdding, setIsAdding] = useState(false);
   const [removing, setRemoving] = useState<BookingPayment | null>(null);
-  const { charges, payments, total, amountPaid, balance, paymentState, paymentChoice, payNow } = booking;
+  const { charges, payments, total, amountPaid, balance, paymentState, paymentChoice, depositPercent, payNow } = booking;
 
   return (
     <PageCard>
@@ -44,12 +44,15 @@ export function BookingPayments({ booking, save }: { booking: BookingDetails; sa
       {charges.map(({ label, amount }) => <Line key={label} label={label} amount={amount} />)}
       <div className="mt-2 border-t border-gray-200 pt-2">
         <Line label="Total" amount={total} className="font-semibold text-gray-900" />
+        <span aria-hidden="true" className="my-1.5 block h-1.5 overflow-hidden rounded-full bg-gray-200">
+          <span className="block h-full rounded-full bg-green-600 transition-[width] duration-300" style={{ width: `${total > 0 ? Math.min(100, (amountPaid / total) * 100) : 0}%` }} />
+        </span>
         <Line label="Paid" amount={amountPaid} />
         <Line label="Still owed" amount={balance} className={balance > 0 ? "font-semibold text-red-700" : "font-semibold text-green-700"} />
       </div>
       {amountPaid === 0 && (
         <p className="mt-1 text-xs text-gray-500">
-          On the website they chose to pay {paymentChoice === "FULL" ? "the full amount" : `a deposit of ${formatMoney(payNow)}`}. Nothing was charged.
+          On the website they chose to pay {paymentChoice === "FULL" ? "the full amount" : `a ${depositPercent ? `${depositPercent}% ` : ""}deposit of ${formatMoney(payNow)}`}. Nothing was charged.
         </p>
       )}
 
@@ -74,7 +77,7 @@ export function BookingPayments({ booking, save }: { booking: BookingDetails; sa
           {isAdding ? (
             <RecordPaymentForm balance={balance} onSubmit={save(record.mutateAsync)} onCancel={() => setIsAdding(false)} />
           ) : (
-            <Button variant="outline" onClick={() => setIsAdding(true)}>+ Record a payment</Button>
+            <Button onClick={() => setIsAdding(true)}>+ Record a payment</Button>
           )}
         </div>
       )}

@@ -26,7 +26,7 @@ export function enquiryAdminAlertEmail(message: ContactMessage): EmailContent {
       </p>
       <h2 style="color:#44546a; font-size:12pt;">Message</h2>
       <hr/>
-      <p>${esc(message.message)}</p>
+      <p style="white-space:pre-line;">${esc(message.message)}</p>
       <p>Please respond to this enquiry.</p>
     </body>
   `;

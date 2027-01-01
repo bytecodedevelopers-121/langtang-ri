@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { bookingController } from '../../config/container';
 import { bookingLimiter } from '../../config/rate-limit';
 import { authenticate } from '../../common/guards/jwt.guard';
+import { verifyCaptcha } from '../../common/guards/captcha.guard';
 import { authorize } from '../../common/guards/permission.guard';
 import asyncHandler from '../../common/utils/asyncHandler';
 
 const router = Router();
 
 // Public: the website's booking form.
-router.post('/', bookingLimiter, asyncHandler(bookingController.create));
+router.post('/', bookingLimiter, verifyCaptcha, asyncHandler(bookingController.create));
 
 // Everything else is for staff.
 router.use(authenticate);

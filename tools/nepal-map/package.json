@@ -1,0 +1,13 @@
+{
+  "name": "nepal-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "audit": "node audit.mjs"
+  },
+  "devDependencies": {
+    "mapshaper": "0.8.40"
+  }
+}

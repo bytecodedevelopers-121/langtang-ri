@@ -1,4 +1,5 @@
 import { useForm, Controller } from "react-hook-form";
+import { Eye, FileText, Image as ImageIcon, Search, Tags } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/Input";
@@ -6,6 +7,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormSection } from "@/components/form/FormSection";
 import { FormShell } from "@/components/form/FormShell";
+import { SideColumn, SidePanel } from "@/components/form/SideColumn";
 import { RichTextEditor } from "@/components/form/RichTextEditor";
 import { MultiSelectTags } from "@/components/ui/MultiSelectTags";
 import { AttachmentField } from "@/components/media/AttachmentField";
@@ -92,19 +94,110 @@ export function BlogForm({ defaultValues, onSubmit, submitLabel }: BlogFormProps
 
   return (
     <FormShell form={form} onSubmit={submit} submitLabel={submitLabel}>
-        <FormSection title="Content" columns={2}>
+      <SideColumn
+        side={
+          <>
+            <SidePanel title="Visibility" icon={Eye}>
+              <Checkbox label="Active" {...register("isActive")} />
+              <Checkbox label="Feature (shown first on the home page)" {...register("isFeatured")} />
+              <Input id="blog-blogDate" label="Date" type="date" required error={errors.blogDate?.message} {...register("blogDate")} />
+            </SidePanel>
+            <SidePanel title="Authors and categories" icon={Tags}>
+              <Controller
+                name="authorIds"
+                control={control}
+                render={({ field }) => (
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700">Authors</label>
+                    <MultiSelectTags
+                      options={authorOptions}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Add author…"
+                      create={{
+                        label: "Author",
+                        render: ({ isOpen, onClose, onCreated }) => (
+                          <BlogAuthorFormDrawer
+                            isOpen={isOpen}
+                            onClose={onClose}
+                            author={null}
+                            onSubmit={(data) => authorCreate.submit(data as CreateBlogAuthorDto, onCreated)}
+                            isLoading={authorCreate.isLoading}
+                            error={authorCreate.error}
+                            onDismissError={authorCreate.clearError}
+                          />
+                        ),
+                      }}
+                    />
+                  </div>
+                )}
+              />
+              <Controller
+                name="categoryIds"
+                control={control}
+                render={({ field }) => (
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700">Categories</label>
+                    {blogCategories.categoryType ? (
+                      <MultiSelectTags
+                        options={blogCategories.options}
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Add category…"
+                        create={{
+                          label: "Category",
+                          render: ({ isOpen, onClose, onCreated }) => (
+                            <ScopedCategoryCreateDrawer
+                              isOpen={isOpen}
+                              onClose={onClose}
+                              typeLabel="Blog"
+                              onSubmit={(data) =>
+                                categoryCreate.submit({ ...data, typeId: blogCategories.categoryType!.id }, onCreated)
+                              }
+                              isLoading={categoryCreate.isLoading}
+                              error={categoryCreate.error}
+                              onDismissError={categoryCreate.clearError}
+                            />
+                          ),
+                        }}
+                      />
+                    ) : (
+                      <p className="text-xs text-gray-500">
+                        No "blog" category type exists yet — create one under Category Types first.
+                      </p>
+                    )}
+                  </div>
+                )}
+              />
+            </SidePanel>
+            <SidePanel title="Images" icon={ImageIcon}>
+              <AttachmentField
+                label="Thumbnail"
+                hint="Shown uncropped on blog cards and listings. 1200 × 900 px — 4:3."
+                ownerType="blog"
+                ownerId={defaultValues?.id}
+                role="FEATURED"
+              />
+              <AttachmentField
+                label="Banner Image"
+                hint="Wide strip at the top of the post's detail page. 1650 × 650 px — ~2.5:1."
+                ownerType="blog"
+                ownerId={defaultValues?.id}
+                role="SINGLE_BANNER"
+              />
+            </SidePanel>
+          </>
+        }
+      >
+        <FormSection title="Content" icon={FileText} columns={2}>
           <div className="sm:col-span-2">
-            <Input label="Title" required error={errors.title?.message} {...register("title")} />
+            <Input id="blog-title" label="Title" required error={errors.title?.message} {...register("title")} />
           </div>
-          <Input
-            label="Slug"
-            hint="Leave blank to auto-generate from the title"
-            error={errors.slug?.message}
-            {...register("slug")}
-          />
-          <Input label="Date" type="date" required error={errors.blogDate?.message} {...register("blogDate")} />
           <div className="sm:col-span-2">
-            <Textarea label="Abstract" rows={2} error={errors.abstract?.message} {...register("abstract")} />
+            <Input id="blog-slug" label="Slug" hint="Leave blank to auto-generate from the title" error={errors.slug?.message} {...register("slug")} />
+          </div>
+          <div className="sm:col-span-2">
+            <Textarea id="blog-abstract" label="Abstract" rows={2} error={errors.abstract?.message} {...register("abstract")} />
           </div>
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -117,105 +210,16 @@ export function BlogForm({ defaultValues, onSubmit, submitLabel }: BlogFormProps
                 <RichTextEditor value={field.value} onChange={field.onChange} placeholder="Write the blog post…" />
               )}
             />
-            {errors.content && <p className="mt-1 text-xs text-red-600">{errors.content.message}</p>}
-          </div>
-          <Checkbox label="Active" {...register("isActive")} />
-          <Checkbox label="Feature (shown first on the home page)" {...register("isFeatured")} />
-        </FormSection>
-
-        <FormSection title="Taxonomy" columns={2}>
-          <Controller
-            name="authorIds"
-            control={control}
-            render={({ field }) => (
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Authors</label>
-                <MultiSelectTags
-                  options={authorOptions}
-                  value={field.value}
-                  onChange={field.onChange}
-                  placeholder="Add author…"
-                  create={{
-                    label: "Author",
-                    render: ({ isOpen, onClose, onCreated }) => (
-                      <BlogAuthorFormDrawer
-                        isOpen={isOpen}
-                        onClose={onClose}
-                        author={null}
-                        onSubmit={(data) => authorCreate.submit(data as CreateBlogAuthorDto, onCreated)}
-                        isLoading={authorCreate.isLoading}
-                        error={authorCreate.error}
-                        onDismissError={authorCreate.clearError}
-                      />
-                    ),
-                  }}
-                />
-              </div>
-            )}
-          />
-          <div className="sm:col-span-2">
-            <Controller
-              name="categoryIds"
-              control={control}
-              render={({ field }) => (
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Categories</label>
-                  {blogCategories.categoryType ? (
-                    <MultiSelectTags
-                      options={blogCategories.options}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Add category…"
-                      create={{
-                        label: "Category",
-                        render: ({ isOpen, onClose, onCreated }) => (
-                          <ScopedCategoryCreateDrawer
-                            isOpen={isOpen}
-                            onClose={onClose}
-                            typeLabel="Blog"
-                            onSubmit={(data) =>
-                              categoryCreate.submit({ ...data, typeId: blogCategories.categoryType!.id }, onCreated)
-                            }
-                            isLoading={categoryCreate.isLoading}
-                            error={categoryCreate.error}
-                            onDismissError={categoryCreate.clearError}
-                          />
-                        ),
-                      }}
-                    />
-                  ) : (
-                    <p className="text-xs text-gray-500">
-                      No "blog" category type exists yet — create one under Category Types first.
-                    </p>
-                  )}
-                </div>
-              )}
-            />
+            {errors.content && <p data-form-error className="mt-1 text-xs text-red-600">{errors.content.message}</p>}
           </div>
         </FormSection>
 
-        <FormSection title="Images" description="Thumbnail is used on blog cards and listings; banner appears on the post's detail page" columns={2}>
-          <AttachmentField
-            label="Thumbnail"
-            hint="Shown uncropped on blog cards and listings. 1200 × 900 px — 4:3."
-            ownerType="blog"
-            ownerId={defaultValues?.id}
-            role="FEATURED"
-          />
-          <AttachmentField
-            label="Banner Image"
-            hint="Wide strip at the top of the post's detail page. 1650 × 650 px — ~2.5:1."
-            ownerType="blog"
-            ownerId={defaultValues?.id}
-            role="SINGLE_BANNER"
-          />
-        </FormSection>
-
-        <FormSection title="SEO" description="Overrides for search engines" columns={2}>
-          <Input label="Meta Title" error={errors.metaTitle?.message} {...register("metaTitle")} />
-          <Input label="Meta Keywords" error={errors.metaKeywords?.message} {...register("metaKeywords")} />
+        <FormSection title="SEO" icon={Search} description="Overrides for search engines" columns={2}>
+          <Input id="blog-metaTitle" label="Meta Title" error={errors.metaTitle?.message} {...register("metaTitle")} />
+          <Input id="blog-metaKeywords" label="Meta Keywords" error={errors.metaKeywords?.message} {...register("metaKeywords")} />
           <div className="sm:col-span-2">
             <Textarea
+              id="blog-metaDescription"
               label="Meta Description"
               rows={2}
               error={errors.metaDescription?.message}
@@ -223,6 +227,7 @@ export function BlogForm({ defaultValues, onSubmit, submitLabel }: BlogFormProps
             />
           </div>
         </FormSection>
+      </SideColumn>
     </FormShell>
   );
 }

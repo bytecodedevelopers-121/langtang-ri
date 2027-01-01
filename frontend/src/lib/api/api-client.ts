@@ -16,6 +16,9 @@ export class ApiStatusError extends Error {
   }
 }
 
+/** The API answered that there is nothing. */
+export class ApiNoDataError extends Error {}
+
 /** GETs a public API path and returns its `data`. Throws on any failure. */
 export async function apiGet<T>(path: string, { tags, revalidate = 300 }: ApiGetOptions): Promise<T> {
   const response = await fetch(`${env.API_URL}${path}`, {
@@ -27,7 +30,7 @@ export async function apiGet<T>(path: string, { tags, revalidate = 300 }: ApiGet
 
   const body = (await response.json()) as ApiEnvelope<T>;
   if (body.status !== "success" || body.data === null) {
-    throw new Error(`GET ${path} returned no data: ${body.message}`);
+    throw new ApiNoDataError(`GET ${path} returned no data: ${body.message}`);
   }
   return body.data;
 }

@@ -14,9 +14,13 @@ interface PageHeaderProps {
   action?: ReactNode;
   backHref?: string;
   isLoading?: boolean;
+  /** Next to the title, such as whether it is published. */
+  badge?: ReactNode;
+  /** Small print under the title. */
+  note?: ReactNode;
 }
 
-export function PageHeader({ title, breadcrumbs, action, backHref, isLoading }: PageHeaderProps) {
+export function PageHeader({ title, breadcrumbs, action, backHref, isLoading, badge, note }: PageHeaderProps) {
   const hasBreadcrumbRow = backHref || (breadcrumbs && breadcrumbs.length > 0);
 
   return (
@@ -33,7 +37,7 @@ export function PageHeader({ title, breadcrumbs, action, backHref, isLoading }: 
             </Link>
           )}
           {breadcrumbs && breadcrumbs.length > 0 && (
-            <nav className="flex items-center gap-1.5">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
               {breadcrumbs.map((crumb, i) => (
                 <span key={i} className="flex items-center gap-1.5">
                   {crumb.href ? (
@@ -55,9 +59,15 @@ export function PageHeader({ title, breadcrumbs, action, backHref, isLoading }: 
         {isLoading ? (
           <Skeleton className="h-8 w-48" />
         ) : (
-          <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="min-w-0 text-2xl font-bold break-words text-gray-900">{title}</h1>
+              {badge}
+            </div>
+            {note && <p className="mt-1 text-xs text-gray-500">{note}</p>}
+          </div>
         )}
-        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+        {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
       </div>
     </div>
   );

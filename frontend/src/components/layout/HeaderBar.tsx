@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 const externalProps = (link: NavLink) =>
   link.isExternal ? { target: "_blank", rel: "noopener noreferrer" } : { prefetch: false };
 
-/** Clear over the hero photo, solid once the page scrolls. */
+/** Clear over the hero photo, solid once the page scrolls. Slides away while a page shows a bar of its own instead, unless the keyboard is in it. */
 export function HeaderBar({ links }: { links: NavLink[] }) {
   const [scrolled, setScrolled] = useState(false);
   const menu = useRef<HTMLDialogElement>(null);
@@ -27,7 +27,7 @@ export function HeaderBar({ links }: { links: NavLink[] }) {
   const closeMenu = () => menu.current?.close();
 
   return (
-    <header className={cn("fixed inset-x-0 top-0 z-40 print:hidden text-blush transition-colors duration-300", scrolled && "bg-ink/95 shadow-card")}>
+    <header className={cn("fixed inset-x-0 top-0 z-40 print:hidden text-blush transition-[translate,color,background-color] duration-300 [html:has([data-replaces-header])_&:not(:has(:focus-visible))]:-translate-y-[calc(100%+2rem)]", scrolled && "bg-ink/95 shadow-card")}>
       <div className="mx-auto flex h-[70px] w-full max-w-[1368px] items-center justify-between gap-4 px-5 sm:px-6">
         <Link href={routes.home} className="shrink-0">
           <Logo preload className="h-[50px] w-auto" />

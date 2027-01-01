@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/utils";
+
+/** For inputs in a menu, where Enter would otherwise save the page the editor is on. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function onEnter(event: ReactKeyboardEvent, action: () => void) {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  action();
+}
 
 interface ToolbarButtonProps {
   active?: boolean;

@@ -20,7 +20,7 @@ export function TrekFacts({ days, price }: { days: number; price: number }) {
 export function AllPackagesLink({ className, style }: { className?: string; style?: CSSProperties }) {
   return (
     <Link href={routes.packages} prefetch={false} className={className} style={style}>
-      No treks here yet. See all packages
+      No packages here yet. See all packages
     </Link>
   );
 }
@@ -29,7 +29,7 @@ const startOf = (index: number) => TREKS_DELAY + index * TREK_STAGGER;
 const delay = (ms: number) => ({ animationDelay: `${ms}ms` });
 
 /** Pins on an opened region and, on large screens, a card for each one. Each pin drops, draws a line, and the card slides out of its end. */
-export function RegionTreks({ treks, leaving }: { treks: PlacedTrek[]; leaving: boolean }) {
+export function RegionTreks({ treks, leaving, onChoose }: { treks: PlacedTrek[]; leaving: boolean; onChoose: (slug: string) => void }) {
   const [active, setActive] = useState<string | null>(null);
 
   return (
@@ -88,6 +88,10 @@ export function RegionTreks({ treks, leaving }: { treks: PlacedTrek[]; leaving: 
             <Link
               href={routes.package(trek.slug)}
               prefetch={false}
+              onNavigate={(event) => {
+                event.preventDefault();
+                onChoose(trek.slug);
+              }}
               onPointerEnter={() => setActive(trek.slug)}
               onPointerLeave={() => setActive(null)}
               onFocus={() => setActive(trek.slug)}

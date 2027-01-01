@@ -3,10 +3,15 @@ export interface TrekAlbum {
   trek: string;
   author: string;
   avatar?: string;
-  country: string;
-  /** YYYY-MM-DD */
-  date: string;
+  country: string | null;
+  /** YYYY-MM or YYYY-MM-DD */
+  date: string | null;
   story: string;
   /** The first photo is the cover. */
-  photos: string[];
+  photos: AlbumPhoto[];
+}
+
+export interface AlbumPhoto {
+  src: string;
+  caption?: string | null;
 }

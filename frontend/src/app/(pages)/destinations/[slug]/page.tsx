@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { PackageListing } from "@/components/packages/PackageListing";
 import { PageHero } from "@/components/sections/PageHero";
+import { destinationText } from "@/config/page-seo";
 import { routes } from "@/config/routes";
 import { getAdventures } from "@/features/adventures/api/get-adventures";
 import { getDestinations } from "@/features/destinations/api/get-destinations";
 import { getPackages } from "@/features/packages/api/get-packages";
+import { pageMetadata } from "@/lib/seo/page-metadata";
+import { redirectOrNotFound } from "@/lib/seo/redirect-or-not-found";
 
 interface DestinationPageProps {
   params: Promise<{ slug: string }>;
@@ -13,7 +15,7 @@ interface DestinationPageProps {
 
 async function findDestination({ params }: DestinationPageProps) {
   const { slug } = await params;
-  return (await getDestinations()).find((destination) => destination.slug === slug) ?? notFound();
+  return (await getDestinations()).find((destination) => destination.slug === slug) ?? redirectOrNotFound(routes.destination(slug));
 }
 
 export async function generateStaticParams() {
@@ -21,11 +23,8 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata(props: DestinationPageProps): Promise<Metadata> {
-  const { name } = await findDestination(props);
-  return {
-    title: `${name} Packages`,
-    description: `Guided trips in ${name} with Langtang Ri Trekking & Expedition. Compare them by activity, price and length.`,
-  };
+  const { slug, name } = await findDestination(props);
+  return pageMetadata(routes.destination(slug), destinationText(name));
 }
 
 export default async function DestinationPage(props: DestinationPageProps) {

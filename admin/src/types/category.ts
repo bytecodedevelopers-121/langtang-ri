@@ -35,7 +35,7 @@ export interface CreateCategoryDto {
   categoryOrder?: number;
   isActive?: boolean;
   typeId: string;
-  parentId?: string;
+  parentId?: string | null;
   metaTitle?: string;
   metaKeywords?: string;
   metaDescription?: string;
@@ -49,7 +49,7 @@ export interface UpdateCategoryDto {
   categoryOrder?: number;
   isActive?: boolean;
   typeId?: string;
-  parentId?: string;
+  parentId?: string | null;
   metaTitle?: string;
   metaKeywords?: string;
   metaDescription?: string;

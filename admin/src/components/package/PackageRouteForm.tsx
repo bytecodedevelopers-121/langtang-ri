@@ -1,16 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { MousePointerClick } from "lucide-react";
 import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { RichTextField } from "@/components/form/RichTextField";
 import { FormShell } from "@/components/form/FormShell";
 import { Repeater } from "@/components/form/Repeater";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import { fromItems, itemsField, toItems } from "@/lib/listItems";
 import { fromLines, toLines } from "@/lib/textLines";
 import type { PackageRoute } from "@/types/package";
+import { richTextField } from "@/lib/richText";
 import { cn } from "@/utils";
+import { ElevationProfile } from "./ElevationProfile";
 import { altitudeField, linesField } from "./packageForms";
 import { RouteMapPicker } from "./RouteMapPicker";
 import { StopPhotos } from "./StopPhotos";
@@ -35,10 +40,10 @@ const schema = z.object({
         stay: z.object({
           name: z.string().trim().max(150),
           walk: z.string().trim().max(100),
-          description: z.string().trim().max(1000),
+          description: richTextField(1000),
           amenities: linesField(10),
-          highlights: linesField(10),
-          photos: z.array(z.object({ url: z.string(), caption: z.string().trim().max(100) })).max(10),
+          highlights: itemsField(10),
+          photos: z.array(z.object({ url: z.string(), caption: z.string().trim().max(100) })).max(10, "Use at most 10 photos"),
         }),
       }),
     )
@@ -46,6 +51,26 @@ const schema = z.object({
 });
 
 export type RouteFormValues = z.infer<typeof schema>;
+
+interface StopTitleProps {
+  stop: RouteFormValues["stops"][number] | undefined;
+  index: number;
+  isSelected: boolean;
+}
+
+function StopTitle({ stop, index, isSelected }: StopTitleProps) {
+  return (
+    <span className="flex items-center gap-3">
+      <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white", isSelected ? "bg-indigo-600 ring-4 ring-indigo-500/20" : index === 0 ? "bg-green-600" : "bg-gray-800")}>{index + 1}</span>
+      <span className="min-w-0">
+        <span className="block font-medium break-words text-gray-900">{stop?.name.trim() || <span className="font-normal text-gray-400">No name yet</span>}</span>
+        <span className="block text-xs text-gray-500">
+          Day {stop?.day || "–"}{Number.isFinite(stop?.altitude) && ` · ${stop!.altitude.toLocaleString("en-US")}m`}
+        </span>
+      </span>
+    </span>
+  );
+}
 
 interface PackageRouteFormProps {
   defaultValues: PackageRoute | null;
@@ -61,7 +86,7 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
       stops:
         saved?.stops.map((stop) => ({
           ...stop,
-          stay: { ...stop.stay, amenities: fromLines(stop.stay.amenities), highlights: fromLines(stop.stay.highlights) },
+          stay: { ...stop.stay, amenities: fromLines(stop.stay.amenities), highlights: fromItems(stop.stay.highlights) },
         })) ?? [],
     },
   });
@@ -69,6 +94,13 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
   const { fields, append, remove, move } = useFieldArray({ control, name: "stops" });
   const stops = useWatch({ control, name: "stops" });
   const returnsToStart = useWatch({ control, name: "returnsToStart" });
+  const [openRows, setOpenRows] = useState<number[]>([]);
+  const current = stops[selected];
+  /** Shows the stop in the list, with the others folded away. */
+  const openStop = (index: number) => {
+    setSelected(index);
+    setOpenRows([index]);
+  };
 
   const addStop = () => {
     const last = stops[stops.length - 1];
@@ -93,7 +125,7 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
         stay: {
           ...stop.stay,
           amenities: toLines(stop.stay.amenities),
-          highlights: toLines(stop.stay.highlights),
+          highlights: toItems(stop.stay.highlights),
           photos: stop.stay.photos.filter(({ url }) => url),
         },
       })),
@@ -101,23 +133,33 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
 
   return (
     <FormShell form={form} onSubmit={submit} submitLabel="Save Route Map">
-      <p className="text-sm text-gray-500">
-        Choose a stop, then click the map to place it. The line follows the order of the stops, and the highest one is marked on the website.
-      </p>
-      <RouteMapPicker
-        stops={stops}
-        returnsToStart={returnsToStart}
-        selected={selected}
-        onSelect={setSelected}
-        onPlace={(index, x, y) => {
-          setValue(`stops.${index}.x`, x, { shouldDirty: true });
-          setValue(`stops.${index}.y`, y, { shouldDirty: true });
-        }}
-      />
-      <Checkbox id="returnsToStart" label="The route returns to where it started" {...register("returnsToStart")} />
-
+      <div className="grid items-start gap-6 xl:grid-cols-[340px_minmax(0,1fr)] min-[1400px]:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-3 xl:sticky xl:top-4 xl:order-last">
+          <RouteMapPicker
+            stops={stops}
+            returnsToStart={returnsToStart}
+            selected={selected}
+            onSelect={openStop}
+            onPlace={(index, x, y) => {
+              setValue(`stops.${index}.x`, x, { shouldDirty: true });
+              setValue(`stops.${index}.y`, y, { shouldDirty: true });
+            }}
+          />
+          <p className="flex items-start gap-1.5 text-xs text-gray-500">
+            <MousePointerClick aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
+            <span>{current ? <>Click the map to place <strong className="font-medium text-gray-700">{current.name || `Stop ${selected + 1}`}</strong>, or drag any stop. The arrow keys move it a little.</> : "The line follows the order of the stops."}</span>
+          </p>
+          <ElevationProfile stops={stops} selected={selected} onSelect={openStop} />
+          <Checkbox id="returnsToStart" label="The route returns to where it started" {...register("returnsToStart")} />
+        </div>
+        <div className="min-w-0 space-y-3">
       <Repeater
         label="Stops"
+        description="In the order they are reached. The highest one is marked on the website."
+        openRows={openRows}
+        onOpenRowsChange={setOpenRows}
+        onTitleClick={setSelected}
+        renderTitle={(index) => <StopTitle stop={stops[index]} index={index} isSelected={index === selected} />}
         fields={fields}
         onAdd={addStop}
         onRemove={(index) => {
@@ -128,14 +170,15 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
           move(from, to);
           setSelected(to);
         }}
+        removeWarning={(index) => `“${stops[index]?.name || `Stop ${index + 1}`}” goes, with everything written about the stay there.`}
         addLabel="+ Add Stop"
         emptyMessage="No stops yet. Without stops, the package photo shows instead of the map."
         renderRow={(_, index) => {
           const error = errors.stops?.[index];
           return (
-            <div className={cn("space-y-3 border-l-4 pl-3", index === selected ? "border-indigo-500" : "border-transparent")} onFocus={() => setSelected(index)}>
-              <div className="grid gap-3 sm:grid-cols-4">
-                <Input id={`stop-${index}-name`} label={`Stop ${index + 1}`} required placeholder="e.g. Namche Bazaar" error={error?.name?.message} {...register(`stops.${index}.name`)} />
+            <div className="space-y-3" onFocus={() => setSelected(index)}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input id={`stop-${index}-name`} label="Name" required placeholder="e.g. Namche Bazaar" error={error?.name?.message} {...register(`stops.${index}.name`)} />
                 <Input
                   id={`stop-${index}-altitude`}
                   label="Altitude (metres)"
@@ -149,11 +192,11 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
               </div>
               <details className="rounded-lg border border-gray-200 bg-white p-3" open={Boolean(error?.stay)}>
                 <summary className="cursor-pointer text-sm font-medium text-gray-700">Where travellers stay</summary>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                   <Input id={`stop-${index}-stay`} label="Place to stay" placeholder="e.g. Panorama Alpine Hostel" error={error?.stay?.name?.message} {...register(`stops.${index}.stay.name`)} />
                   <Input id={`stop-${index}-walk`} label="Walk to get there" placeholder="e.g. 5–6 hrs • +610m" error={error?.stay?.walk?.message} {...register(`stops.${index}.stay.walk`)} />
-                  <div className="sm:col-span-2">
-                    <Textarea id={`stop-${index}-description`} label="Description" error={error?.stay?.description?.message} {...register(`stops.${index}.stay.description`)} />
+                  <div className="sm:col-span-2 xl:col-span-1">
+                    <RichTextField control={control} name={`stops.${index}.stay.description`} label="Description" />
                   </div>
                   <Textarea
                     id={`stop-${index}-amenities`}
@@ -162,15 +205,10 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
                     error={error?.stay?.amenities?.message}
                     {...register(`stops.${index}.stay.amenities`)}
                   />
-                  <Textarea
-                    id={`stop-${index}-highlights`}
-                    label="Highlights of the day"
-                    hint="One per line."
-                    error={error?.stay?.highlights?.message}
-                    {...register(`stops.${index}.stay.highlights`)}
-                  />
-                  <div className="sm:col-span-2">
+                  <RichTextField control={control} name={`stops.${index}.stay.highlights`} label="Highlights of the day" hint="Press Enter for the next point." minHeight={64} isList />
+                  <div className="sm:col-span-2 xl:col-span-1">
                     <StopPhotos control={control} stop={index} />
+                    {error?.stay?.photos?.root && <p data-form-error className="mt-1.5 text-xs text-red-600">{error.stay.photos.root.message}</p>}
                   </div>
                 </div>
               </details>
@@ -178,7 +216,9 @@ export function PackageRouteForm({ defaultValues: saved, onSubmit }: PackageRout
           );
         }}
       />
-      {errors.stops?.root && <p className="text-xs text-red-600">{errors.stops.root.message}</p>}
+      {errors.stops?.root && <p data-form-error className="text-xs text-red-600">{errors.stops.root.message}</p>}
+        </div>
+      </div>
     </FormShell>
   );
 }

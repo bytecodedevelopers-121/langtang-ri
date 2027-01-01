@@ -13,6 +13,7 @@ import {
   Split,
 } from "lucide-react";
 import { ToolbarButton, ToolbarDropdown } from "../toolbar-ui";
+import { useEditorValue } from "../useEditorValue";
 import { cn } from "@/utils";
 
 const GRID_SIZE = 8;
@@ -60,7 +61,10 @@ export function TableInsertMenu({ editor, disabled }: { editor: Editor; disabled
 // Contextual row shown under the main toolbar only while the cursor is
 // inside a table — mirrors how Word/CKEditor surface table-specific tools.
 export function TableContextToolbar({ editor }: { editor: Editor }) {
-  if (!editor.isActive("table")) return null;
+  const isInTable = useEditorValue(editor, (editor) => editor.isActive("table"), false);
+  const canMerge = useEditorValue(editor, (editor) => editor.can().mergeCells(), false);
+  const canSplit = useEditorValue(editor, (editor) => editor.can().splitCell(), false);
+  if (!isInTable) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-1 border-t border-gray-200 bg-indigo-50/60 px-2 py-1">
@@ -92,14 +96,14 @@ export function TableContextToolbar({ editor }: { editor: Editor }) {
 
       <ToolbarButton
         label="Merge cells"
-        disabled={!editor.can().mergeCells()}
+        disabled={!canMerge}
         onClick={() => editor.chain().focus().mergeCells().run()}
       >
         <Combine className="h-3.5 w-3.5" />
       </ToolbarButton>
       <ToolbarButton
         label="Split cell"
-        disabled={!editor.can().splitCell()}
+        disabled={!canSplit}
         onClick={() => editor.chain().focus().splitCell().run()}
       >
         <Split className="h-3.5 w-3.5" />

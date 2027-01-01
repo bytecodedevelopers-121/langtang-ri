@@ -7,3 +7,11 @@ export interface PlaceWeather {
   kind: WeatherKind;
   label: string;
 }
+
+export interface WeatherPlace {
+  place: string;
+  latitude: number;
+  longitude: number;
+  /** Metres. */
+  elevation: number;
+}

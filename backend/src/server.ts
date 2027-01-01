@@ -1,6 +1,8 @@
 import app from "./app";
 import { appConfig } from "./config/app-config";
 import prisma from "./config/prisma";
+import { cacheRefreshService } from "./config/container";
+import { captchaProblem } from "./common/guards/captcha.guard";
 import { ensureUploadFolders } from "./config/storage";
 // ── Crash guards ───────────────────────────────────────────────────────────
 process.on("uncaughtException", (err: Error) => {
@@ -25,6 +27,7 @@ const shutdown = async (
     console.log("✅ HTTP server closed");
 
     try {
+      await cacheRefreshService.stop();
       await prisma.$disconnect();
       console.log("✅ Database disconnected");
     } catch (err) {
@@ -55,7 +58,11 @@ async function startServer() {
         `🚀 Server running at http://${appConfig.host}:${appConfig.port}`,
       );
       console.log(`🌍 Environment: ${appConfig.env}`);
+      const problem = appConfig.env === "production" && captchaProblem();
+      if (problem) console.error(`⚠️  ${problem}`);
     });
+
+    cacheRefreshService.start();
 
     process.on("SIGTERM", () => shutdown("SIGTERM", server));
     process.on("SIGINT", () => shutdown("SIGINT", server));

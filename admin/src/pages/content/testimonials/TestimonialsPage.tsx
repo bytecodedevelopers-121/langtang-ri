@@ -23,6 +23,7 @@ export default function TestimonialsPage() {
             </span>
           ),
         },
+        { key: "package", header: "Package", render: ({ package: trip }) => trip?.name ?? "—" },
         { key: "rating", header: "Stars", render: ({ rating }) => rating ?? "—" },
       ]}
       filters={[

@@ -24,5 +24,11 @@ export const authLimiter = createLimiter(10, "Too many login attempts, please tr
 /** Public contact form. */
 export const contactLimiter = createLimiter(10, "Too many messages, please try again later.");
 
+/** Public album form. */
+export const albumLimiter = createLimiter(10, "Too many albums, please try again later.");
+
+/** Promo codes on the booking form: only wrong ones count, so that they can't be guessed. */
+export const promoCodeLimiter = createLimiter(15, "Too many tries. Please wait a few minutes.", true);
+
 /** Public booking form. */
 export const bookingLimiter = createLimiter(20, "Too many bookings, please try again later.");

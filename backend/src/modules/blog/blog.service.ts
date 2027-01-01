@@ -6,6 +6,7 @@ import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.d
 import { readingMinutes } from '../../lib/reading-minutes';
 import { slugify } from '../../lib/slugify';
 import { revalidateFrontendTags } from '../../lib/revalidate-frontend';
+import { REDIRECTS_TAG } from '../redirect-manager/moved-page';
 import { assertInTrash, runHardDelete } from '../../lib/hard-delete';
 
 const PUBLISHED = { isActive: true, deletedAt: null } satisfies Prisma.BlogWhereInput;
@@ -154,7 +155,7 @@ export class BlogService {
     const updated = await this.runWrite(() => this.repository.update(id, { ...dto, slug }));
     const slugs = [...new Set([existing.slug, updated.slug].filter(Boolean))] as string[];
     void revalidateFrontendTags(
-      ['blogs', ...slugs.map((s) => `blog:${s}`)],
+      ['blogs', ...slugs.map((s) => `blog:${s}`), ...(slugs.length > 1 ? [REDIRECTS_TAG] : [])],
       ['/blog', ...slugs.map((s) => `/blog/${s}`)],
     );
     return updated;

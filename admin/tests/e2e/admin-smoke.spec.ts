@@ -11,6 +11,17 @@ test("signs in and reaches the dashboard", async ({ page }) => {
   await expect(page.getByRole("img", { name: "Langtang Ri" })).toBeVisible();
 });
 
+test("a wrong password is called that, and nobody is told they are offline", async ({ page }) => {
+  await mockApi(page, { signedIn: false });
+  await page.route(/\/api\/auth\/login/, (route) => route.fulfill(api(null, 401, "Invalid credentials")));
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("admin@example.com");
+  await page.locator("#password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Invalid credentials")).toBeVisible();
+  await expect(page.getByText("You are offline")).toHaveCount(0);
+});
+
 test("shows only what the user may open", async ({ page }) => {
   await mockApi(page, { permissions: ["read:blog"] });
   await page.goto("/blogs");
@@ -48,7 +59,10 @@ test("adds a team member, sending an empty bio and photo as null", async ({ page
 });
 
 test("adds a testimonial with a review or a video, but not empty", async ({ page }) => {
-  await mockApi(page, { permissions: ["read:testimonial", "create:testimonial"] });
+  await mockApi(page, { permissions: ["read:testimonial", "create:testimonial", "read:package"] });
+  await page.route(/\/api\/packages\/admin\/all/, (route) =>
+    route.fulfill({ json: { status: "success", statusCode: 200, message: "", data: { items: [{ id: "p1", slug: "langtang", name: "Langtang Trek", isActive: true }], meta: { total: 1, page: 1, perPage: 100, totalPages: 1 } } } }),
+  );
   await page.goto("/testimonials");
   await page.getByRole("button", { name: "+ Add testimonial" }).first().click();
   await page.locator('input[name="name"]').fill("Test Trekker");
@@ -56,9 +70,10 @@ test("adds a testimonial with a review or a video, but not empty", async ({ page
   await expect(page.getByText("Add a written review, a video link, or both")).toBeVisible();
   await page.locator('input[name="videoUrl"]').fill("https://youtu.be/M7lc1UVf-VE");
   await page.getByLabel("Stars given").selectOption("4");
+  await page.getByLabel("Package").selectOption("Langtang Trek");
   const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/testimonials"));
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  expect((await request).postDataJSON()).toMatchObject({ name: "Test Trekker", role: "Traveller", quote: null, rating: 4, videoUrl: "https://youtu.be/M7lc1UVf-VE" });
+  expect((await request).postDataJSON()).toMatchObject({ name: "Test Trekker", role: "Traveller", quote: null, rating: 4, packageId: "p1", videoUrl: "https://youtu.be/M7lc1UVf-VE" });
 });
 
 test("adds a destination", async ({ page }) => {
@@ -92,11 +107,12 @@ test("adds a package", async ({ page }) => {
   await page.locator("#destinationId").selectOption({ label: "Nepal" });
   await page.locator("#activityId").selectOption({ label: "Trekking" });
   await page.getByLabel("Apr-May").check();
+  await page.getByRole("textbox", { name: "Overview" }).fill("Seven quiet days.");
   const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/packages"));
   await page.getByRole("button", { name: "Add", exact: true }).click();
   expect((await request).postDataJSON()).toEqual({
     name: "Langtang Valley Trek", imageUrl: null, price: 690.5, durationDays: 7, destinationId: "d1", activityId: "a1",
-    seasons: ["APR_MAY"], mapLocation: null, isFeatured: false, isActive: true,
+    seasons: ["APR_MAY"], mapLocation: null, isFeatured: false, isActive: false, overview: "<p>Seven quiet days.</p>",
   });
 });
 
@@ -105,7 +121,7 @@ test("places a package on the map of Nepal", async ({ page }) => {
   const item = {
     id: "p1", slug: "abc", name: "Annapurna Base Camp Trek", imageUrl: null, price: 890, durationDays: 10, seasons: ["APR_MAY"], isFeatured: false, sortOrder: 0, isActive: true,
     destinationId: "d1", destination: { slug: "nepal", name: "Nepal" }, activityId: "a1", activity: { slug: "trekking", name: "Trekking" },
-    mapLocation: null, details: null, route: null, departures: [],
+    mapLocation: null, details: null, route: null, departures: [], groupPrices: [], tripMaps: [],
   };
   await page.route(/\/api\/packages\/(admin\/)?p1/, (route) => route.fulfill(api(item)));
   const save = page.getByRole("button", { name: "Save Changes" });
@@ -124,7 +140,7 @@ test("places a package on the map of Nepal", async ({ page }) => {
   const box = (await map.boundingBox())!;
   await map.click({ position: { x: box.width * 0.02, y: box.height * 0.9 } });
   await expect(pin).toHaveCount(0);
-  await map.click({ position: { x: box.width * 0.66, y: box.height * 0.63 } });
+  await map.click({ position: { x: box.width * 0.675, y: box.height * 0.555 } });
   await expect(region).toHaveValue("langtang");
   await expect(coordinates).toHaveValue(/^2[78]\.\d+, 85\.\d+$/);
 
@@ -132,17 +148,21 @@ test("places a package on the map of Nepal", async ({ page }) => {
   await pin.hover();
   const now = (await map.boundingBox())!; // The page may have scrolled.
   await page.mouse.down();
-  await page.mouse.move(now.x + now.width * 0.53, now.y + now.height * 0.52, { steps: 5 });
+  await page.mouse.move(now.x + now.width * 0.48, now.y + now.height * 0.5, { steps: 5 });
   await page.mouse.up();
   await expect(region).toHaveValue("annapurna");
 
   // A region chosen by hand stays, even when the pin moves.
   await coordinates.fill("28.4001, 83.6900");
-  await expect(region).toHaveValue("mustang");
-  await region.selectOption({ label: "Annapurna" });
-  await pin.press("ArrowUp");
-  await expect(coordinates).not.toHaveValue("28.4001, 83.6900");
   await expect(region).toHaveValue("annapurna");
+  // In a district without a region there is nothing to fill in.
+  await coordinates.fill("27.7270, 83.5554");
+  await expect(region).toHaveValue("");
+  await region.selectOption({ label: "Lumbini" });
+  await pin.press("ArrowUp");
+  await expect(coordinates).not.toHaveValue("27.7270, 83.5554");
+  await expect(region).toHaveValue("lumbini");
+  await region.selectOption({ label: "Annapurna" });
 
   await coordinates.fill("83.8780, 28.5300");
   await save.click();
@@ -163,27 +183,38 @@ test("gives a package an itinerary, a route map and dates", async ({ page }) => 
   const item = {
     id: "p1", slug: "langtang", name: "Langtang Trek", imageUrl: null, price: 690, durationDays: 7, seasons: ["APR_MAY"], isFeatured: false, sortOrder: 0, isActive: true,
     destinationId: "d1", destination: { slug: "nepal", name: "Nepal" }, activityId: "a1", activity: { slug: "trekking", name: "Trekking" },
-    details: null, route: null, departures: [],
+    details: null, route: null, departures: [], groupPrices: [], tripMaps: [],
   };
   await page.route(/\/api\/packages\/(admin\/)?p1/, (route) => route.fulfill(api(item)));
   const saved = async (part: string, button: string) => {
-    const request = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith(`/packages/p1/${part}`));
+    const request = page.waitForRequest((r) => ["PUT", "PATCH"].includes(r.method()) && r.url().endsWith(`/packages/p1/${part}`));
     await page.getByRole("button", { name: button }).click();
     return (await request).postDataJSON();
   };
   await page.goto("/packages/p1");
+  const todo = page.getByRole("region", { name: "Still to do" });
+  await expect(todo).toContainText("0 of 6 parts ready");
+  await todo.getByRole("button", { name: "Overview" }).click();
 
-  await page.getByRole("button", { name: "Trip details" }).click();
-  await page.locator("#highlights").fill("Kyanjin Gompa\n\n Glaciers ");
+  await page.getByRole("textbox", { name: "Trip highlights" }).click();
+  await page.keyboard.type("Kyanjin Gompa");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(" Glaciers ");
+  expect(await saved("details", "Save Overview")).toMatchObject({ highlights: ["Kyanjin Gompa", "Glaciers"], maxAltitude: null });
+  await page.getByRole("button", { name: "Itinerary", exact: true }).click();
   await page.getByRole("button", { name: "+ Add Day" }).click();
   await page.getByRole("button", { name: "+ Add Day" }).click();
   await page.locator("#itinerary-0-title").fill("Trek");
   await page.locator("#itinerary-1-title").fill("Drive");
   await page.getByRole("button", { name: "Move up" }).last().click();
-  const details = await saved("details", "Save Trip Details");
-  expect(details).toMatchObject({ highlights: ["Kyanjin Gompa", "Glaciers"], maxAltitude: null, mapImageUrl: null, itinerary: [{ title: "Drive", maxAltitude: null }, { title: "Trek" }] });
+  const details = await saved("details", "Save Itinerary");
+  expect(details).toMatchObject({ itinerary: [{ title: "Drive", maxAltitude: null }, { title: "Trek" }] });
+  // The other tabs save their own parts.
+  expect(details).not.toHaveProperty("highlights");
 
-  await page.getByRole("button", { name: "Route map" }).click();
+  await page.getByRole("button", { name: "Maps & weather" }).click();
+  await page.getByRole("button", { name: "Route map", exact: true }).click();
   for (const [index, name] of ["Syabrubesi", "Kyanjin"].entries()) {
     await page.getByRole("button", { name: "+ Add Stop" }).click();
     await page.locator(`#stop-${index}-name`).fill(name);
@@ -198,16 +229,24 @@ test("gives a package an itinerary, a route map and dates", async ({ page }) => 
   expect(route.stops[1].x).toBeCloseTo(50, 0);
   expect(route.stops[1].y).toBeCloseTo(25, 0);
 
-  await page.getByRole("button", { name: "Dates", exact: true }).click();
-  await page.getByRole("button", { name: "+ Add Date" }).click();
-  await page.getByRole("button", { name: "+ Add Date" }).click();
-  await page.locator("#departure-0-date").fill("2027-04-10");
-  await page.locator("#departure-1-date").fill("2027-04-10");
-  await page.getByRole("button", { name: "Save Dates" }).click();
-  await expect(page.getByText("This date is already in the list")).toBeVisible();
-  await page.locator("#departure-1-date").fill("2027-04-20");
-  await page.locator("#departure-1-price").fill("650.5");
-  expect(await saved("departures", "Save Dates")).toEqual({
-    departures: [{ startDate: "2027-04-10", price: null, spotsLeft: 10 }, { startDate: "2027-04-20", price: 650.5, spotsLeft: 10 }],
+  await page.getByRole("button", { name: "Prices & dates" }).click();
+  await page.getByRole("button", { name: "Departures", exact: true }).click();
+  const add = page.getByRole("button", { name: "Add departure" });
+  const dialog = page.getByRole("dialog");
+  await add.click();
+  await dialog.getByLabel("Start date").fill("2099-04-10");
+  await expect(dialog).toContainText("Ends 16 Apr 2099");
+  await dialog.getByRole("button", { name: "Add departure" }).click();
+  await add.click();
+  await dialog.getByLabel("Start date").fill("2099-04-10");
+  await dialog.getByRole("button", { name: "Add departure" }).click();
+  await expect(dialog.getByText("This date is already in the list")).toBeVisible();
+  await dialog.getByLabel("Start date").fill("2099-04-20");
+  await dialog.getByLabel("Own price").fill("650.5");
+  await dialog.getByRole("button", { name: "Add departure" }).click();
+  await expect(page.getByRole("row")).toHaveCount(3);
+  expect(await saved("departures", "Save Departures")).toEqual({
+    departuresIntro: "",
+    departures: [{ startDate: "2099-04-10", price: null, spotsLeft: 10, savedSpotsLeft: 10 }, { startDate: "2099-04-20", price: 650.5, spotsLeft: 10, savedSpotsLeft: 10 }],
   });
 });

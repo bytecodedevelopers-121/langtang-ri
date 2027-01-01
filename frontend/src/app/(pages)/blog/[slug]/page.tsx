@@ -1,7 +1,6 @@
 import { CalendarDays, UserPen } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import { notFound } from "next/navigation";
 import { ArticleContents } from "@/components/blog/ArticleContents";
 import { BlogCard } from "@/components/blog/BlogCard";
 import { BreadcrumbBar } from "@/components/sections/BreadcrumbBar";
@@ -10,12 +9,14 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { routes } from "@/config/routes";
 import { getBlogArticle, getBlogs, getRelatedBlogs } from "@/features/blogs/api/get-blogs";
 import { formatDate } from "@/lib/format";
+import { redirectOrNotFound } from "@/lib/seo/redirect-or-not-found";
 import { articleJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 
 type ArticlePageProps = PageProps<"/blog/[slug]">;
 
 async function findArticle({ params }: ArticlePageProps) {
-  return (await getBlogArticle((await params).slug)) ?? notFound();
+  const { slug } = await params;
+  return (await getBlogArticle(slug)) ?? redirectOrNotFound(routes.blogPost(slug));
 }
 
 export async function generateStaticParams() {
@@ -65,7 +66,7 @@ export default async function ArticlePage(props: ArticlePageProps) {
                 <Image src={banner} alt="" fill preload sizes="(min-width: 1024px) 977px, 100vw" className="object-cover" />
               </div>
             )}
-            {/* Cleaned in features/blogs/lib/article-html.ts. */}
+            {/* Cleaned in lib/content/article-html.ts. */}
             <div className="article" dangerouslySetInnerHTML={{ __html: html }} />
           </div>
         </article>

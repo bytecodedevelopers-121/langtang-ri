@@ -1,9 +1,9 @@
 import "server-only";
 import { apiGet, ApiStatusError } from "@/lib/api/api-client";
+import { prepareArticle } from "@/lib/content/article-html";
 import { sampleContent } from "@/lib/sample-content";
 import type { Paginated } from "@/types/api.types";
 import { sampleArticle, samplePosts } from "../data/sample-posts";
-import { prepareArticle } from "../lib/article-html";
 import type { BlogArticle, BlogPost } from "../types/blog.types";
 
 /** Mirrors the public fields in backend/src/modules/blog/blog.repository.ts. */

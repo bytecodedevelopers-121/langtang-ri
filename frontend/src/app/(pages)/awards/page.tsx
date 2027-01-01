@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
 import { DocumentGrid } from "@/components/company-documents/DocumentGrid";
 import { PageHero } from "@/components/sections/PageHero";
 import { Container } from "@/components/ui/Container";
 import { routes } from "@/config/routes";
 import { getAwards } from "@/features/company-documents/api/get-company-documents";
+import { fixedPageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Awards",
-  description: "Awards and letters of appreciation received by Langtang Ri Trekking & Expedition. Open any award to see it in full.",
-};
+export const generateMetadata = () => fixedPageMetadata("/awards");
 
 export default async function AwardsPage() {
   const awards = await getAwards();

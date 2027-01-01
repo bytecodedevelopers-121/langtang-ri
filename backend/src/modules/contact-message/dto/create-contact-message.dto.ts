@@ -1,13 +1,17 @@
 import { z } from 'zod';
+import { phoneNumber } from '../../../common/dto/zod-helpers';
+
+const text = (max: number) => z.string().trim().min(1).max(max);
 
 export const CreateContactMessageDto = z.object({
-  name: z.string().min(1).max(255),
-  email: z.string().email().max(255),
-  type: z.string().min(1).max(255),
-  url: z.string().min(1).max(255),
-  phone: z.string().max(50).optional(),
-  message: z.string().min(1).max(3000),
-  numberOfTraveller: z.number().int().optional(),
+  name: text(255),
+  email: z.string().trim().pipe(z.email().max(255)),
+  type: text(255),
+  /** The page it was sent from. */
+  url: text(255).startsWith('/'),
+  phone: phoneNumber.optional(),
+  message: text(3000),
+  numberOfTraveller: z.number().int().min(1).max(200).optional(),
 });
 
 export type CreateContactMessageDtoType = z.infer<typeof CreateContactMessageDto>;

@@ -1,12 +1,14 @@
 import { randomInt } from 'node:crypto';
 import { Prisma, type Booking } from '@prisma/client';
-import { BookingRepository, type BookingWithDetails } from './booking.repository';
+import { BookingRepository, couponRefused, type BookingWithDetails } from './booking.repository';
 import { renderInvoicePdf } from './booking-invoice.pdf';
 import { chargeLines, invoiceNumber, METHOD_LABELS, paymentState } from './booking-ledger';
-import { bookingOptions } from './booking-options';
-import { quoteBooking } from './booking-quote';
+import { extraQuantity, quoteBooking } from './booking-quote';
 import { bookingAlertEmail, bookingReceivedEmail } from './booking.mail';
 import { CreateBookingDtoType, CreateInvoiceDtoType, GetBookingsDtoType, RecordPaymentDtoType, UpdateBookingDtoType } from './dto';
+import { BookingOptionsService } from '../booking-options/booking-options.service';
+import { couponProblem } from '../coupon/coupon-rules';
+import { couponTerms, type CouponService } from '../coupon/coupon.service';
 import { PackageService } from '../package/package.service';
 import { ApiError } from '../../common/exceptions/api-error';
 import { PaginationDto, PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -26,7 +28,7 @@ interface UpcomingDeparture {
   packageId: string | null;
   packageName: string;
   startDate: string;
-  /** Null for a date the traveller picked, which has no limit. */
+  /** Null for private trips, which have no limit. */
   spotsLeft: number | null;
   /** Travellers on confirmed bookings. */
   confirmed: number;
@@ -44,6 +46,7 @@ function toView(booking: Booking) {
     startDate: toDateText(booking.startDate),
     rate: booking.rate.toNumber(),
     total,
+    discount: booking.discount.toNumber(),
     payNow: booking.payNow.toNumber(),
     cardFee: booking.cardFee.toNumber(),
     amountPaid,
@@ -67,42 +70,84 @@ export class BookingService {
   constructor(
     private repository: BookingRepository,
     private packages: PackageService,
+    private bookingOptions: BookingOptionsService,
+    private coupons: CouponService,
   ) {}
 
-  /** Saves the booking and emails the traveller and staff. Takes no payment, and no places until staff confirm it. */
+  /** Saves the booking, or finds it if this is a repeat of one that was already saved. */
   async create(dto: CreateBookingDtoType) {
-    const { packageSlug, startDate, travelers, addOnIds, paymentChoice, fullName, email, country, phone, whatsapp, notes } = dto;
+    const { submissionId } = dto;
+    if (!submissionId) return this.createNew(dto);
+    // Before any other check: the first one may have taken the last seats.
+    const saved = await this.repository.findBySubmission(submissionId);
+    if (saved) return saved;
+    try {
+      return await this.createNew(dto);
+    } catch (err) {
+      // Both arrived at once, and the other was saved first.
+      const other = await this.repository.findBySubmission(submissionId);
+      if (other) return other;
+      throw err;
+    }
+  }
+
+  /** Holds the places on a group departure, and emails the traveller and staff. Takes no payment. */
+  private async createNew(dto: CreateBookingDtoType) {
+    const { packageSlug, isGroupDate, startDate, travelers, addOnIds, depositPercent, fullName, email, country, phone, whatsapp, notes } = dto;
+    const options = await this.bookingOptions.current();
+    if (!options.isOpen) throw new ApiError(409, 'We are not taking bookings on the website at the moment. Please contact us instead.');
+    if (travelers > options.maxTravelers) throw new ApiError(409, `For more than ${options.maxTravelers} travelers, please contact us.`);
     if (startDate <= new Date().toISOString().slice(0, 10)) throw new ApiError(409, 'Please choose a start date after today.');
 
     const trip = await this.packages.findBySlugPublic(packageSlug);
-    const departure = trip.departures.find((item) => item.startDate === startDate);
+    const departure = isGroupDate ? trip.departures.find((item) => item.startDate === startDate) : undefined;
+    if (isGroupDate && !departure) throw new ApiError(409, 'This departure is no longer available. Please choose another date.');
     if (departure && departure.spotsLeft < travelers) {
       throw new ApiError(
         409,
         departure.spotsLeft === 0
           ? 'This departure is sold out. Please choose another date.'
-          : `This departure has only ${departure.spotsLeft} ${departure.spotsLeft === 1 ? 'place' : 'places'} left.`,
+          : `This departure has only ${departure.spotsLeft} ${departure.spotsLeft === 1 ? 'seat' : 'seats'} left.`,
       );
     }
 
-    const addOns = bookingOptions.addOns.filter(({ id }) => addOnIds.includes(id));
-    const promo = bookingOptions.promoCodes.find(({ code }) => code === dto.promoCode?.toUpperCase());
-    const quote = quoteBooking({ price: departure?.price ?? trip.price, travelers, addOns, promoPercent: promo?.percent ?? 0, paymentChoice });
+    const addOns = trip.extras
+      .filter(({ id }) => addOnIds.includes(id))
+      .map(({ id, name, price, chargeBy, ...extra }) => ({ id, name, price, chargeBy, quantity: extraQuantity({ chargeBy, ...extra }, travelers) }));
+    const coupon = dto.promoCode ? await this.coupons.findByCode(dto.promoCode) : null;
+    const problem = dto.promoCode && couponProblem(coupon, packageSlug);
+    if (problem) throw couponRefused(problem);
+    const terms = coupon && couponTerms(coupon);
+    const quote = quoteBooking({
+      price: departure?.price ?? trip.price,
+      groupPrices: departure?.hasOwnPrice ? [] : trip.groupPrices,
+      travelers,
+      addOns,
+      coupon: terms,
+      depositPercent,
+      cardFeePercent: options.cardFeePercent,
+    });
+    if (terms && quote.discount === 0) throw couponRefused(`That code is for bookings of at least US$${terms.minSubtotal}.`);
+    if (depositPercent !== null && !options.deposits.includes(depositPercent)) {
+      throw new ApiError(409, 'The ways to pay have changed. Please refresh the page to see them.');
+    }
     if (addOns.length !== addOnIds.length || quote.total !== dto.total) {
       throw new ApiError(409, 'The price of this trip has changed. Please refresh the page to see the new price.');
     }
 
-    const booking = await this.repository.create({
+    const data = {
       reference: newReference(),
+      submissionId: dto.submissionId,
       packageId: trip.id,
       packageName: trip.name,
       durationDays: trip.durationDays,
       startDate: new Date(startDate),
-      isGroupDate: Boolean(departure),
+      isGroupDate,
       travelers,
       addOns,
-      promoCode: promo?.code ?? null,
-      paymentChoice,
+      promoCode: coupon?.code ?? null,
+      paymentChoice: depositPercent === null ? 'FULL' : 'DEPOSIT',
+      depositPercent,
       ...quote,
       fullName,
       email,
@@ -110,7 +155,10 @@ export class BookingService {
       phone,
       whatsapp,
       notes,
-    });
+    } as const;
+    const booking = await this.repository.create(data, coupon);
+    if (!booking) throw new ApiError(409, 'Someone has just booked the last seats on this departure. Please choose another date, or fewer travelers.');
+    if (isGroupDate) refreshPlacesLeft();
     // Not waited for: a mail problem must never lose a booking. sendMail logs its own failures.
     void sendMail({ to: booking.email, ...bookingReceivedEmail(booking) });
     if (mailConfig.enquiryAdminEmails) void sendMail({ to: mailConfig.enquiryAdminEmails, ...bookingAlertEmail(booking) });
@@ -123,6 +171,7 @@ export class BookingService {
     const where: Prisma.BookingWhereInput = {
       ...(dto.status ? { status: dto.status } : {}),
       ...(dto.packageId ? { packageId: dto.packageId } : {}),
+      ...(dto.couponId ? { couponId: dto.couponId } : {}),
       ...(dto.startDate ? { startDate: new Date(dto.startDate) } : {}),
       ...(dto.date ? { isGroupDate: dto.date === 'group' } : {}),
       ...(dto.payment ? this.repository.paymentFilter(dto.payment) : {}),
@@ -134,7 +183,7 @@ export class BookingService {
     return PaginationDto.create({ items: items.map(toView), page, perPage, total });
   }
 
-  /** The next trips to leave: every date with travellers on it, and the packages' own dates that nobody has booked yet. */
+  /** The next trips to leave: the packages' group departures, and private trips that someone has booked. */
   async findUpcomingDepartures() {
     const today = new Date(toDateText(new Date()));
     const [dates, groups] = await Promise.all([this.repository.findUpcomingDates(today), this.repository.countUpcomingTravelers(today)]);
@@ -144,9 +193,9 @@ export class BookingService {
       const day = toDateText(startDate);
       departures.set(`${packageId} ${day}`, { packageId, packageName: trip.name, startDate: day, spotsLeft, confirmed: 0, waiting: 0 });
     }
-    for (const { packageId, packageName, startDate, status, _sum } of groups) {
+    for (const { packageId, packageName, startDate, isGroupDate, status, _sum } of groups) {
       const day = toDateText(startDate);
-      const key = `${packageId ?? packageName} ${day}`;
+      const key = `${packageId ?? packageName} ${day}${isGroupDate ? '' : ' private'}`;
       const departure = departures.get(key) ?? { packageId, packageName, startDate: day, spotsLeft: null, confirmed: 0, waiting: 0 };
       departure[status === 'CONFIRMED' ? 'confirmed' : 'waiting'] += _sum.travelers ?? 0;
       departures.set(key, departure);
@@ -221,7 +270,7 @@ export class BookingService {
       company: { name: mailConfig.fromName, email: mailConfig.fromEmail },
       reference: booking.reference,
       customer: { name: booking.fullName, email: booking.email, phone: booking.phone },
-      trip: { name: booking.packageName, startDate: booking.startDate, durationDays: booking.durationDays, travelers: booking.travelers },
+      trip: { name: booking.packageName, startDate: booking.startDate, durationDays: booking.durationDays, travelers: booking.travelers, isGroupDate: booking.isGroupDate },
       charges: chargeLines(booking),
       payments: [...booking.payments].reverse().map((payment) => ({ ...payment, method: METHOD_LABELS[payment.method], amount: payment.amount.toNumber() })),
       total: booking.total.toNumber(),

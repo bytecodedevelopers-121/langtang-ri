@@ -1,9 +1,11 @@
 import type { Editor } from "@tiptap/react";
 import { ToolbarDropdown, ToolbarMenuItem } from "../toolbar-ui";
+import { useEditorValue } from "../useEditorValue";
 import { FONT_SIZES } from "../constants";
 
 export function FontSizeMenu({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
-  const current = FONT_SIZES.find((s) => s.value && editor.isActive("textStyle", { fontSize: s.value }));
+  const value = useEditorValue(editor, (editor) => (editor.getAttributes("textStyle").fontSize as string | null | undefined) ?? null, null);
+  const current = FONT_SIZES.find((s) => s.value && s.value === value);
 
   return (
     <ToolbarDropdown
@@ -17,7 +19,7 @@ export function FontSizeMenu({ editor, disabled }: { editor: Editor; disabled?: 
           {FONT_SIZES.map((size) => (
             <ToolbarMenuItem
               key={size.label}
-              active={size.value ? editor.isActive("textStyle", { fontSize: size.value }) : !current}
+              active={size.value ? size === current : !current}
               onClick={() => {
                 if (size.value) editor.chain().focus().setFontSize(size.value).run();
                 else editor.chain().focus().unsetFontSize().run();

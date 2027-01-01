@@ -18,6 +18,14 @@ export const uploadAvatar = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
+/** Photos sent by visitors. The website shrinks them first, so few come near the limit. */
+export const MAX_ALBUM_PHOTOS = 10;
+export const uploadAlbumPhotos = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: allow(IMAGE_TYPES, 'JPG, PNG, WebP'),
+  limits: { fileSize: 10 * 1024 * 1024, files: MAX_ALBUM_PHOTOS, fieldSize: 20 * 1024 },
+});
+
 export const uploadMediaLibrary = multer({
   storage: multer.memoryStorage(),
   fileFilter: allow([...IMAGE_TYPES, ...VIDEO_TYPES], 'JPG, PNG, WebP, MP4, WebM, MOV'),

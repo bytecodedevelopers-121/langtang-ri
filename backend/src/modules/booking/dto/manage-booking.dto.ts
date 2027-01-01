@@ -10,9 +10,10 @@ export const GetBookingsDto = z.object({
   search: z.string().trim().max(200).optional(),
   status: z.enum(BookingStatus).optional(),
   payment: z.enum(['unpaid', 'partial', 'paid']).optional(),
-  /** One of the package's own dates, or a date the traveller picked. */
+  /** On a group departure, or a private trip. */
   date: z.enum(['group', 'own']).optional(),
   packageId: z.string().optional(),
+  couponId: z.string().optional(),
   startDate: z.iso.date().optional(),
 });
 export type GetBookingsDtoType = z.infer<typeof GetBookingsDto>;

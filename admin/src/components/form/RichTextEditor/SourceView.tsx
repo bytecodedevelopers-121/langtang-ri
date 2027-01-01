@@ -14,7 +14,7 @@ export function SourceView({ value, onChange, disabled, minHeight }: SourceViewP
       spellCheck={false}
       aria-label="HTML source"
       style={{ minHeight }}
-      className="w-full resize-y border-t border-gray-200 bg-gray-900 px-3 py-2 font-mono text-xs text-gray-100 outline-none"
+      className="w-full resize-y bg-gray-900 px-3 py-2 font-mono text-xs text-gray-100 outline-none"
     />
   );
 }

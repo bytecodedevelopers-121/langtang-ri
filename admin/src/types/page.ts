@@ -24,7 +24,7 @@ export interface PageFormValues {
   content?: string;
   pageOrder?: number;
   isActive?: boolean;
-  parentId?: string;
+  parentId?: string | null;
   metaTitle?: string;
   metaKeywords?: string;
   metaDescription?: string;

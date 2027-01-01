@@ -10,7 +10,7 @@ export function NewBookings() {
     <DashboardPanel
       title="New bookings"
       total={query.data?.data.meta.total}
-      seeAll={`${PATHS.BOOKINGS}?status=NEW`}
+      seeAll={`${PATHS.BOOKINGS}?status=NEW&date=all`}
       query={query}
       items={query.data?.data.items}
       emptyMessage="No new bookings. You're all caught up."

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { Link2, Link2Off } from "lucide-react";
-import { ToolbarButton, ToolbarDropdown } from "../toolbar-ui";
+import { onEnter, ToolbarButton, ToolbarDropdown } from "../toolbar-ui";
+import { useEditorValue } from "../useEditorValue";
 import { Button } from "@/components/ui/Button";
 
 function normalizeUrl(url: string): string {
@@ -18,20 +19,19 @@ function normalizeUrl(url: string): string {
 function LinkForm({ editor, initialUrl, isActive, onDone }: { editor: Editor; initialUrl: string; isActive: boolean; onDone: () => void }) {
   const [url, setUrl] = useState(initialUrl);
 
+  const apply = () => {
+    const href = normalizeUrl(url);
+    if (!href) {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    } else {
+      editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+    }
+    onDone();
+  };
+
+  // Not a <form>: the editor is inside the page's own form, which would be saved as well.
   return (
-    <form
-      className="space-y-2 p-1"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const href = normalizeUrl(url);
-        if (!href) {
-          editor.chain().focus().extendMarkRange("link").unsetLink().run();
-        } else {
-          editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
-        }
-        onDone();
-      }}
-    >
+    <div className="space-y-2 p-1">
       <label className="block text-xs font-medium text-gray-600" htmlFor="rte-link-url">
         URL
       </label>
@@ -41,6 +41,7 @@ function LinkForm({ editor, initialUrl, isActive, onDone }: { editor: Editor; in
         autoFocus
         value={url}
         onChange={(e) => setUrl(e.target.value)}
+        onKeyDown={(e) => onEnter(e, apply)}
         placeholder="https://example.com"
         className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-indigo-500"
       />
@@ -58,17 +59,17 @@ function LinkForm({ editor, initialUrl, isActive, onDone }: { editor: Editor; in
             Remove
           </Button>
         )}
-        <Button type="submit" size="sm">
+        <Button size="sm" onClick={apply}>
           {isActive ? "Update" : "Insert"}
         </Button>
       </div>
-    </form>
+    </div>
   );
 }
 
 export function LinkMenu({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
-  const isActive = editor.isActive("link");
-  const currentHref = (editor.getAttributes("link").href as string | undefined) ?? "";
+  const isActive = useEditorValue(editor, (editor) => editor.isActive("link"), false);
+  const currentHref = useEditorValue(editor, (editor) => (editor.getAttributes("link").href as string | undefined) ?? "", "");
 
   return (
     <div className="flex">

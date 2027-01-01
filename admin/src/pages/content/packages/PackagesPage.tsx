@@ -34,7 +34,7 @@ export default function PackagesPage() {
       createPath={PATHS.PACKAGE_CREATE}
       editPath={PATHS.PACKAGE_DETAIL}
       websiteUrl={({ slug }) => WEBSITE.package(slug)}
-      deleteWarning="Its itinerary, route map and dates go with it, for good. Bookings are kept. To hide it for a while, switch it off instead."
+      deleteWarning="Its itinerary, route map and departures go with it, for good. Bookings and testimonials are kept. To hide it for a while, switch it off instead."
       canReorder
     />
   );

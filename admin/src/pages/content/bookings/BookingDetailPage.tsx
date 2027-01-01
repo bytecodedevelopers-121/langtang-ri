@@ -17,7 +17,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { useSave } from "@/hooks/useSave";
 import { countryName } from "@/lib/countryName";
 import { formatDateTime, formatDay } from "@/lib/formatDate";
-import { BOOKING_STATUSES } from "@/types/booking";
+import { BOOKING_STATUSES, tripKind } from "@/types/booking";
 
 const linkClass = "text-indigo-600 hover:underline";
 
@@ -28,6 +28,7 @@ export default function BookingDetailPage() {
   const canEdit = usePermission("update:booking");
   const canDelete = usePermission("delete:booking");
   const canOpenPackage = usePermission("read:package");
+  const canOpenCoupon = usePermission("read:coupon");
   const query = useBooking(id);
   const update = useUpdateBooking(id);
   const remove = useDeleteBooking(id);
@@ -40,6 +41,7 @@ export default function BookingDetailPage() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <Badge {...BOOKING_STATUSES[booking.status]} />
+            <Badge label={tripKind(booking)} variant={booking.isGroupDate ? "purple" : "gray"} />
             <span className="mr-auto text-sm text-gray-500">Received {formatDateTime(booking.createdAt)}</span>
             {canEdit && <BookingStatusActions booking={booking} isSaving={update.isPending} onChange={(status) => save(update.mutateAsync)({ status })} />}
           </div>
@@ -54,9 +56,11 @@ export default function BookingDetailPage() {
                       "Package",
                       booking.package && canOpenPackage ? <Link className={linkClass} to={PATHS.PACKAGE_DETAIL(booking.package.id)}>{booking.packageName}</Link> : booking.packageName,
                     ],
-                    ["Start date", `${formatDay(booking.startDate)} (${booking.isGroupDate ? "group date" : "their own date"})`],
+                    ["Places held", booking.isGroupDate ? booking.placesHeld : null],
+                    ["Start date", formatDay(booking.startDate)],
                     ["Length", `${booking.durationDays} ${booking.durationDays === 1 ? "day" : "days"}`],
                     ["Travellers", booking.travelers],
+                    ["Promo code", booking.couponId && canOpenCoupon ? <Link className={linkClass} to={PATHS.COUPON_DETAIL(booking.couponId)}>{booking.promoCode}</Link> : booking.promoCode],
                   ]}
                 />
               </PageCard>

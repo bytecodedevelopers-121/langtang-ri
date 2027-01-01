@@ -2,13 +2,15 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FullScreenDialog, dialogControl } from "./FullScreenDialog";
 
 export interface ViewerPhoto {
   src: string;
   alt: string;
   title: string;
+  /** Shown under the photo. */
+  caption?: ReactNode;
 }
 
 interface PhotoViewerProps {
@@ -47,6 +49,7 @@ export function PhotoViewer({ label, photos, startIndex = 0, noun = "photo", onC
       <div className="relative my-4 grow">
         <Image key={photo.src} src={photo.src} alt={photo.alt} fill sizes="100vw" className="object-contain" />
       </div>
+      {photo.caption && <div className="mb-4 text-center text-sm break-words">{photo.caption}</div>}
       {count > 1 && (
         <div className="flex justify-center gap-4">
           <button type="button" aria-label={`Previous ${noun}`} onClick={() => move(-1)} className={dialogControl}><ChevronLeft aria-hidden="true" /></button>

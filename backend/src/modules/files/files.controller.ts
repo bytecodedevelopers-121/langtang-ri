@@ -11,7 +11,7 @@ export class FilesController {
   uploadAvatar = async (req: Request, res: Response): Promise<void> => {
     if (!req.file) throw new ApiError(400, 'No file uploaded');
 
-    const storagePath = `users/avatars/${req.user!.userId}-${randomUUID()}.jpg`;
+    const storagePath = `users/avatars/${req.user!.userId}-${randomUUID()}`;
     const { path } = await this.service.savePublicImage(req.file.buffer, storagePath, 'avatar');
 
     SuccessResponseDto.send(res, { message: 'File uploaded', data: { path }, req });

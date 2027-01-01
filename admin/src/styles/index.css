@@ -102,3 +102,33 @@
     animation: none;
   }
 }
+
+/* A tab's content, as it opens. */
+.section-in {
+  animation: section-in 180ms ease-out;
+}
+
+@keyframes section-in {
+  from { opacity: 0; }
+}
+
+/* Folding rows open and close smoothly where the browser can do it. */
+.fold {
+  interpolate-size: allow-keywords;
+}
+.fold::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  transition: block-size 200ms ease, content-visibility 200ms allow-discrete;
+}
+.fold[open]::details-content {
+  block-size: auto;
+}
+.fold[data-instant]::details-content {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-in { animation: none; }
+  .fold::details-content { transition: none; }
+}

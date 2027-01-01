@@ -119,7 +119,8 @@ export function Toolbar({ editor, disabled, sourceMode, onToggleSourceMode }: To
   };
 
   return (
-    <div className="sticky top-0 z-10 bg-gray-50">
+    // Stays under the navbar while the text scrolls. An open menu goes over the save button.
+    <div role="toolbar" aria-label="Formatting" className="sticky top-0 z-10 rounded-t-lg border-b border-gray-200 bg-gray-50 has-aria-expanded:z-20">
       {/* Row 1 — history, structure, fonts, inline marks, color, utilities */}
       <div className="flex flex-wrap items-center gap-0.5 border-b border-gray-200 px-1.5 py-1">
         <ToolbarButton label="Undo" disabled={disabled || !state.canUndo} onClick={() => editor.chain().focus().undo().run()}>

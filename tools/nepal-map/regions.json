@@ -1,0 +1,74 @@
+[
+  { "slug": "api-saipal", "name": "Api Saipal", "highlighted": true, "areas": [{ "district": "Darchula" }, { "district": "Bajhang" }] },
+  { "slug": "humla", "name": "Humla", "highlighted": false, "areas": [{ "district": "Humla" }] },
+  { "slug": "rara-jumla", "name": "Rara & Jumla", "highlighted": true, "areas": [{ "district": "Mugu" }, { "district": "Jumla" }] },
+  { "slug": "dolpo", "name": "Dolpo", "highlighted": false, "areas": [{ "district": "Dolpa" }] },
+  {
+    "slug": "dhorpatan",
+    "name": "Dhaulagiri & Dhorpatan",
+    "highlighted": true,
+    "areas": [
+      { "district": "Myagdi", "except": ["Annapurna"] },
+      { "district": "Baglung", "only": ["Dhorpatan", "Nisikhola", "Taman Khola"] },
+      { "district": "Rukum East" }
+    ]
+  },
+  { "slug": "mustang", "name": "Mustang", "highlighted": false, "areas": [{ "district": "Mustang" }] },
+  {
+    "slug": "annapurna",
+    "name": "Annapurna",
+    "highlighted": true,
+    "areas": [
+      { "district": "Kaski" },
+      { "district": "Manang", "except": ["Nasho"] },
+      { "district": "Myagdi", "only": ["Annapurna"] },
+      { "district": "Lamjung", "only": ["Besishahar", "Kwholasothar", "Marsyangdi"] }
+    ]
+  },
+  {
+    "slug": "manaslu",
+    "name": "Manaslu",
+    "highlighted": false,
+    "areas": [
+      { "district": "Gorkha", "only": ["Chum Nubri", "Dharche", "Aarughat", "Barpak Sulikot", "Ajirkot"] },
+      { "district": "Manang", "only": ["Nasho"] }
+    ]
+  },
+  {
+    "slug": "langtang",
+    "name": "Langtang",
+    "highlighted": true,
+    "areas": [
+      { "district": "Rasuwa" },
+      { "district": "Nuwakot", "only": ["Langtang"] },
+      { "district": "Sindhupalchok", "only": ["Helambu", "Panchpokhari Thangpal", "Jugal"] }
+    ]
+  },
+  {
+    "slug": "kathmandu-valley",
+    "name": "Kathmandu Valley",
+    "highlighted": false,
+    "areas": [
+      { "district": "Kathmandu" },
+      { "district": "Bhaktapur" },
+      { "district": "Lalitpur", "only": ["Lalitpur", "Godawari", "Mahalaxmi"] }
+    ]
+  },
+  { "slug": "rolwaling", "name": "Rolwaling", "highlighted": false, "areas": [{ "district": "Dolakha" }] },
+  { "slug": "everest", "name": "Everest", "highlighted": true, "areas": [{ "district": "Solukhumbu" }] },
+  { "slug": "makalu", "name": "Makalu", "highlighted": false, "areas": [{ "district": "Sankhuwasabha" }] },
+  { "slug": "kanchenjunga", "name": "Kanchenjunga", "highlighted": true, "areas": [{ "district": "Taplejung" }] },
+  {
+    "slug": "chitwan",
+    "name": "Chitwan",
+    "highlighted": true,
+    "areas": [
+      { "district": "Chitawan" },
+      { "district": "Nawalpur", "only": ["Chitawan"] },
+      { "district": "Makawanpur", "only": ["Chitawan"] },
+      { "district": "Parsa", "only": ["Chitawan"] }
+    ]
+  },
+  { "slug": "lumbini", "name": "Lumbini", "highlighted": false, "areas": [{ "district": "Rupandehi" }, { "district": "Kapilbastu" }] },
+  { "slug": "bardia", "name": "Bardia", "highlighted": true, "areas": [{ "district": "Bardiya" }] }
+]

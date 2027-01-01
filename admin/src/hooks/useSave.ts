@@ -1,7 +1,11 @@
 import { useState } from "react";
-import { getErrorMessage } from "@/lib/apiError";
+import { getSaveErrorMessage } from "@/lib/apiError";
+import { toast } from "@/store/toast.store";
 
-/** Turns a request into a form's `onSubmit`: resolves to whether it was saved, and keeps the message if not. */
+/**
+ * Turns a request into a form's `onSubmit`: resolves to whether it was saved, and keeps the message if not.
+ * A toast shows it too, because the page may be scrolled far from where the message is.
+ */
 export function useSave() {
   const [error, setError] = useState<string | null>(null);
 
@@ -14,7 +18,9 @@ export function useSave() {
         onSaved?.(result, values);
         return true;
       } catch (err) {
-        setError(getErrorMessage(err));
+        const message = getSaveErrorMessage(err);
+        setError(message);
+        toast.error(message);
         return false;
       }
     };

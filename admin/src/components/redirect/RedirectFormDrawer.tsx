@@ -90,7 +90,7 @@ export function RedirectFormDrawer({
         {error && <Alert variant="error" message={error} onClose={onDismissError} />}
         <Input
           label="Source Path"
-          hint="Path to redirect from, e.g. /old-page"
+          hint="An old address without a page, e.g. /old-page. A page that exists always shows itself."
           required
           error={errors.source?.message}
           {...register("source")}

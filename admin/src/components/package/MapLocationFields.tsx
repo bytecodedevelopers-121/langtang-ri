@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { MapPin } from "lucide-react";
 import { FormSection } from "@/components/form/FormSection";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -31,8 +32,9 @@ export function MapLocationFields() {
   const update = (next: Partial<MapLocationValues>) =>
     setValue("mapLocation", { ...getValues("mapLocation"), ...next }, { shouldDirty: true, shouldValidate: formState.isSubmitted });
   const move = (text: string) => {
-    const drawn = drawnRegion(readPin(text));
-    update({ coordinates: text, ...(drawn && !chosenByHand && { region: drawn }) });
+    const position = readPin(text);
+    // Empty in a district without a region, so that the one from before isn't saved by mistake.
+    update({ coordinates: text, ...(position && !chosenByHand && { region: drawnRegion(position) }) });
   };
   const choose = (slug: string) => {
     setChosenByHand(slug !== "" && slug !== drawnRegion(pin));
@@ -46,6 +48,7 @@ export function MapLocationFields() {
   return (
     <FormSection
       title="Place on the map"
+      icon={MapPin}
       description="Shows the package as a pin on the home page's map of Nepal. Leave it empty for trips that shouldn't be there, such as those in Tibet or Bhutan."
     >
       <div className="sm:col-span-2">
@@ -65,7 +68,7 @@ export function MapLocationFields() {
         id="mapRegion"
         label="Region"
         placeholder="Choose a region"
-        hint="Filled in from the pin. Change it if the trek belongs to a neighbouring region."
+        hint="Filled in from the pin. Choose it yourself in the pale districts, or if the trek belongs to a neighbouring region."
         options={REGION_OPTIONS}
         error={errors?.region?.message}
         {...register("mapLocation.region")}

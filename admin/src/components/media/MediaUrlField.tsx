@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { ImagePlus, Trash2 } from "lucide-react";
 import { MediaPickerModal } from "@/components/media/MediaPickerModal";
 import { Button } from "@/components/ui/Button";
 import { getPublicUrl } from "@/lib/storage";
 import type { Media } from "@/types/media";
 
 interface MediaUrlFieldProps {
-  label: string;
+  label?: string;
   hint?: string;
   value: string | undefined;
   onChange: (value: string) => void;
@@ -13,6 +14,8 @@ interface MediaUrlFieldProps {
   /** Storage subfolder for a new upload from this field — e.g. "team",
    *  "package". See MediaPickerModal's own prop comment. */
   folder?: string;
+  /** Shows the whole picture instead of a thumbnail, for the main one of a record. */
+  isLarge?: boolean;
 }
 
 /**
@@ -40,15 +43,29 @@ export function MediaUrlField({
   onChange,
   error,
   folder,
+  isLarge,
 }: MediaUrlFieldProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
+      {label && <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>}
       {hint && <p className="mb-1.5 text-xs text-gray-500">{hint}</p>}
 
-      {value ? (
+      {isLarge ? (
+        value ? (
+          <div className="relative mb-2 overflow-hidden rounded-lg border border-gray-200">
+            <img src={value} alt="" className="aspect-[3/2] w-full object-cover" />
+            <button type="button" onClick={() => onChange("")} aria-label="Remove picture" title="Remove picture" className="absolute top-2 right-2 rounded-md bg-white/90 p-1.5 text-gray-600 shadow-sm transition-colors hover:text-red-600">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div aria-hidden="true" onClick={() => setPickerOpen(true)} className="mb-2 grid aspect-[3/2] cursor-pointer place-items-center rounded-lg border border-dashed border-gray-300 bg-white text-gray-400 transition-colors hover:border-indigo-400 hover:text-indigo-600">
+            <ImagePlus className="h-8 w-8" strokeWidth={1.5} />
+          </div>
+        )
+      ) : value ? (
         <div className="mb-2 flex items-center gap-3 rounded-lg border border-gray-200 p-2">
           <img src={value} alt="" className="h-12 w-12 rounded object-cover" />
           <span className="truncate text-xs text-gray-600">{value}</span>
@@ -69,7 +86,7 @@ export function MediaUrlField({
       <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
         {value ? "Change Image" : "Choose or Upload Image"}
       </Button>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p data-form-error className="mt-1 text-xs text-red-600">{error}</p>}
 
       <MediaPickerModal
         isOpen={pickerOpen}

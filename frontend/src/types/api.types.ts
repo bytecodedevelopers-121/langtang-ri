@@ -5,6 +5,8 @@ export interface ApiEnvelope<T> {
   message: string;
   data: T | null;
   requestId?: string;
+  /** What was refused, field by field. */
+  errors?: { field: string; message: string }[];
 }
 
 export interface Paginated<T> {

@@ -5,11 +5,15 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Alert } from "@/components/ui/Alert";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { Eye, Image as ImageIcon, Settings2 } from "lucide-react";
 import { FormSection } from "@/components/form/FormSection";
 import { FormShell } from "@/components/form/FormShell";
+import { SideColumn, SidePanel } from "@/components/form/SideColumn";
+import { RichTextField } from "@/components/form/RichTextField";
 import { MediaUrlField } from "@/components/media/MediaUrlField";
 import { destinationHooks } from "@/hooks/queries/useDestinations";
 import { activityHooks } from "@/hooks/queries/useActivities";
+import { richTextField } from "@/lib/richText";
 import { SEASON_LABELS, type Package, type PackageFormValues, type TravelSeason } from "@/types/package";
 import { MapLocationFields } from "./MapLocationFields";
 import { fromMapLocationValues, mapLocationField, toMapLocationValues } from "./packageForms";
@@ -25,6 +29,7 @@ const schema = z.object({
   activityId: z.string().min(1, "Choose an activity"),
   seasons: z.array(z.enum(SEASONS)).min(1, "Choose at least one"),
   mapLocation: mapLocationField,
+  overview: richTextField(5000),
   isFeatured: z.boolean(),
   isActive: z.boolean(),
 });
@@ -59,14 +64,18 @@ export function PackageForm({ defaultValues, onSubmit, submitLabel }: PackageFor
       seasons: defaultValues?.seasons ?? [],
       mapLocation: toMapLocationValues(defaultValues?.mapLocation),
       isFeatured: defaultValues?.isFeatured ?? false,
-      isActive: defaultValues?.isActive ?? true,
+      // A new package has no itinerary yet, so it starts out hidden.
+      isActive: defaultValues?.isActive ?? false,
+      overview: "",
     },
   });
+  const isNew = !defaultValues;
   const { register, control, formState: { errors } } = form;
 
   // Null, not undefined, so clearing the photo or the pin is saved.
-  const submit = (values: FormValues) =>
-    onSubmit({ ...values, imageUrl: values.imageUrl || null, mapLocation: fromMapLocationValues(values.mapLocation) });
+  // Later, the Publish button decides whether it is on the website.
+  const submit = ({ overview, isActive, ...values }: FormValues) =>
+    onSubmit({ ...values, ...(isNew && { overview, isActive }), imageUrl: values.imageUrl || null, mapLocation: fromMapLocationValues(values.mapLocation) });
 
   return (
     <FormShell form={form} onSubmit={submit} submitLabel={submitLabel}>
@@ -74,92 +83,102 @@ export function PackageForm({ defaultValues, onSubmit, submitLabel }: PackageFor
         <Alert variant="error" message="Could not load the destinations and activities. You need permission to see both to add a package." />
       )}
 
-      <FormSection title="Details" columns={2}>
-          <Input id="name" label="Name" required error={errors.name?.message} {...register("name")} />
-          <Input
-            id="price"
-            label="Price per person (US$)"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            error={errors.price?.message}
-            {...register("price", { valueAsNumber: true })}
-          />
-          {/* Controlled, so a saved choice still shows when its options arrive later. */}
-          <Controller
-            name="destinationId"
-            control={control}
-            render={({ field }) => (
-              <Select
-                id="destinationId"
-                label="Destination"
-                required
-                placeholder="Choose a destination"
-                options={toOptions(destinations.data?.data.items ?? [], defaultValues && { id: defaultValues.destinationId, name: defaultValues.destination.name })}
-                error={errors.destinationId?.message}
-                {...field}
+      <SideColumn
+        side={
+          <>
+            <SidePanel title="Main photo" icon={ImageIcon} description="Shown on the package’s card and at the top of its page. Landscape, at least 850 × 570 px.">
+              <Controller
+                name="imageUrl"
+                control={control}
+                render={({ field }) => <MediaUrlField value={field.value} onChange={field.onChange} error={errors.imageUrl?.message} folder="packages" isLarge />}
               />
-            )}
-          />
-          <Controller
-            name="activityId"
-            control={control}
-            render={({ field }) => (
-              <Select
-                id="activityId"
-                label="Activity"
-                required
-                placeholder="Choose an activity"
-                options={toOptions(activities.data?.data.items ?? [], defaultValues && { id: defaultValues.activityId, name: defaultValues.activity.name })}
-                error={errors.activityId?.message}
-                {...field}
-              />
-            )}
-          />
-          <Input
-            id="durationDays"
-            label="Days"
-            type="number"
-            min="1"
-            required
-            error={errors.durationDays?.message}
-            {...register("durationDays", { valueAsNumber: true })}
-          />
-          <fieldset className="sm:col-span-2">
-            <legend className="mb-1.5 text-sm font-medium text-gray-700">
-              Best months<span className="ml-0.5 text-red-500">*</span>
-            </legend>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {SEASONS.map((season) => (
-                <Checkbox key={season} label={SEASON_LABELS[season]} value={season} {...register("seasons")} />
-              ))}
-            </div>
-            {errors.seasons && <p className="mt-1.5 text-xs text-red-600">{errors.seasons.message}</p>}
-          </fieldset>
-          <div className="sm:col-span-2">
+            </SidePanel>
+            <SidePanel title="Visibility" icon={Eye} description={isNew ? undefined : "Use Publish at the top of the page to show or hide the package."}>
+              {isNew && <Checkbox label="Show on the website straight away" {...register("isActive")} />}
+              <Checkbox label="Feature on the home page and in the footer" {...register("isFeatured")} />
+            </SidePanel>
+          </>
+        }
+      >
+        <FormSection title="Trip basics" icon={Settings2} columns={2}>
+            <div className="sm:col-span-2"><Input id="name" label="Name" required error={errors.name?.message} {...register("name")} /></div>
+            {/* Controlled, so a saved choice still shows when its options arrive later. */}
             <Controller
-              name="imageUrl"
+              name="destinationId"
               control={control}
               render={({ field }) => (
-                <MediaUrlField
-                  label="Photo"
-                  hint="Landscape, at least 850 × 570 px."
-                  value={field.value}
-                  onChange={field.onChange}
-                  error={errors.imageUrl?.message}
-                  folder="packages"
+                <Select
+                  id="destinationId"
+                  label="Destination"
+                  required
+                  placeholder="Choose a destination"
+                  options={toOptions(destinations.data?.data.items ?? [], defaultValues && { id: defaultValues.destinationId, name: defaultValues.destination.name })}
+                  error={errors.destinationId?.message}
+                  {...field}
                 />
               )}
             />
-          </div>
-          <Checkbox label="Feature on the home page and in the footer" {...register("isFeatured")} />
-          <Checkbox label="Show on the website" {...register("isActive")} />
-        </FormSection>
+            <Controller
+              name="activityId"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  id="activityId"
+                  label="Activity"
+                  required
+                  placeholder="Choose an activity"
+                  options={toOptions(activities.data?.data.items ?? [], defaultValues && { id: defaultValues.activityId, name: defaultValues.activity.name })}
+                  error={errors.activityId?.message}
+                  {...field}
+                />
+              )}
+            />
+            <Input
+              id="price"
+              label="Price per person (US$)"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              error={errors.price?.message}
+              {...register("price", { valueAsNumber: true })}
+            />
+            <Input
+              id="durationDays"
+              label="Days"
+              type="number"
+              min="1"
+              required
+              error={errors.durationDays?.message}
+              {...register("durationDays", { valueAsNumber: true })}
+            />
+            <fieldset className="sm:col-span-2">
+              <legend className="mb-1.5 text-sm font-medium text-gray-700">
+                Best months<span className="ml-0.5 text-red-500">*</span>
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {SEASONS.map((season) => (
+                  <span key={season} className="rounded-lg border border-gray-300 px-3 py-1.5 transition-colors has-checked:border-indigo-500 has-checked:bg-indigo-50">
+                    <Checkbox label={SEASON_LABELS[season]} value={season} {...register("seasons")} />
+                  </span>
+                ))}
+              </div>
+              {errors.seasons && <p data-form-error className="mt-1.5 text-xs text-red-600">{errors.seasons.message}</p>}
+            </fieldset>
+          </FormSection>
 
-      <FormProvider {...form}>
-        <MapLocationFields />
-      </FormProvider>
+        {isNew && (
+          <FormSection title="Description" columns={2}>
+            <div className="sm:col-span-2">
+              <RichTextField control={control} name="overview" label="Overview" hint="Next come the itinerary, what’s included, the route map and the departures." minHeight={160} />
+            </div>
+          </FormSection>
+        )}
+
+        <FormProvider {...form}>
+          <MapLocationFields />
+        </FormProvider>
+      </SideColumn>
     </FormShell>
   );
 }

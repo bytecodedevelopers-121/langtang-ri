@@ -18,6 +18,8 @@ export const CreateTestimonialDto = z.object({
   rating: z.number().int().min(1).max(5).nullable().optional(),
   photoUrl: z.url({ protocol: /^https?$/ }).max(2000).nullable().optional(),
   videoUrl: YoutubeUrl.nullable().optional(),
+  /** The trip it is about. Null when it is about the company. */
+  packageId: z.string().min(1).nullable().optional(),
   sortOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
 });

@@ -7,7 +7,7 @@ export interface InvoicePdf {
   company: { name: string; email: string };
   reference: string;
   customer: { name: string; email: string; phone: string };
-  trip: { name: string; startDate: Date; durationDays: number; travelers: number };
+  trip: { name: string; startDate: Date; durationDays: number; travelers: number; isGroupDate: boolean };
   charges: { label: string; amount: number }[];
   payments: { paidAt: Date; method: string; reference: string | null; amount: number }[];
   total: number;
@@ -86,8 +86,8 @@ export function renderInvoicePdf(invoice: InvoicePdf): Promise<Buffer> {
     doc.y += 16;
     heading('Trip');
     write(invoice.trip.name, left, doc.y, { bold: true, size: 11 });
-    const { startDate, durationDays, travelers } = invoice.trip;
-    write(`Starts ${formatDate(startDate)}  ·  ${durationDays} ${durationDays === 1 ? 'day' : 'days'}  ·  ${travelers} ${travelers === 1 ? 'traveller' : 'travellers'}`, left, doc.y + 2, { color: MUTED });
+    const { startDate, durationDays, travelers, isGroupDate } = invoice.trip;
+    write(`${isGroupDate ? 'Group departure' : 'Private trip'}  ·  Starts ${formatDate(startDate)}  ·  ${durationDays} ${durationDays === 1 ? 'day' : 'days'}  ·  ${travelers} ${travelers === 1 ? 'traveller' : 'travellers'}`, left, doc.y + 2, { color: MUTED });
 
     doc.y += 20;
     heading('Charges');

@@ -3,8 +3,15 @@ import { ButtonLink } from "@/components/ui/Button";
 import { routes } from "@/config/routes";
 import type { Destination } from "@/features/destinations/types/destination.types";
 
-export function DestinationCard({ destination, packageCount }: { destination: Destination; packageCount: number }) {
-  const { slug, name, tagline, image } = destination;
+interface DestinationCardProps {
+  destination: Destination;
+  packageCount: number;
+  /** Its page, when that isn't a destination's: also used for the regions. */
+  href?: string;
+}
+
+export function DestinationCard({ destination, packageCount, href = routes.destination(destination.slug) }: DestinationCardProps) {
+  const { name, tagline, image } = destination;
   const detail = packageCount > 0 ? `${packageCount} ${packageCount === 1 ? "Package" : "Packages"}` : tagline;
 
   return (
@@ -22,7 +29,7 @@ export function DestinationCard({ destination, packageCount }: { destination: De
       <div className="relative w-full rounded-[10px] bg-white/10 px-6 py-7 text-surface backdrop-blur-[2px] sm:px-10">
         <h2 className="font-serif text-2xl font-semibold break-words">{name}</h2>
         {detail && <p className="mt-2 leading-[26px] break-words">{detail}</p>}
-        <ButtonLink href={routes.destination(slug)} variant="ghost" arrow className="mt-4 max-w-full">
+        <ButtonLink href={href} variant="ghost" arrow className="mt-4 max-w-full">
           <span className="truncate">Explore {name}</span>
         </ButtonLink>
       </div>

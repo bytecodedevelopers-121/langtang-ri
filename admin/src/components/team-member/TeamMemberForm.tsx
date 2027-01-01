@@ -2,17 +2,18 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/Textarea";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormSection } from "@/components/form/FormSection";
 import { FormShell } from "@/components/form/FormShell";
+import { RichTextField } from "@/components/form/RichTextField";
 import { MediaUrlField } from "@/components/media/MediaUrlField";
+import { richTextField } from "@/lib/richText";
 import type { TeamMember, TeamMemberFormValues } from "@/types/team-member";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required").max(255),
   position: z.string().trim().min(1, "Position is required").max(255),
-  bio: z.string().trim().max(5000, "Keep it under 5,000 characters"),
+  bio: richTextField(5000),
   photoUrl: z.string(),
   isActive: z.boolean(),
 });
@@ -63,7 +64,7 @@ export function TeamMemberForm({ defaultValues, onSubmit, submitLabel }: TeamMem
             />
           </div>
           <div className="sm:col-span-2">
-            <Textarea id="bio" label="Bio" rows={8} error={errors.bio?.message} {...register("bio")} />
+            <RichTextField control={control} name="bio" label="Bio" minHeight={180} />
           </div>
           <Checkbox label="Show on the website" {...register("isActive")} />
         </FormSection>
